@@ -1,0 +1,9 @@
+Line 56: // ── password toggle ──
+Line 57: function toggleWifiPassword(band) {
+Line 58: const input = document.getElementById(`wifi-password-${band}`);
+Line 60: if (input.type === 'password') {
+Line 64: input.type = 'password';
+Line 888: input.type = apiKeyVisible ? 'text' : 'password';
+Line 936: status: `# GET /api/v1/status\ncurl -X GET "http://192.168.1.1/api/v1/status" \\\n  -H "Authorization: Bearer YOUR_API_KEY"\n\n# Response:\n{\n  "rsrp": -74,\n  "sinr": 18.5,\n  "rsrq": -11,\n  "cell_id": "241",\n  "band": "n3",\n  "mode": "5G_NSA",\n  "uptime": "3h 24m"\n}`,
+Line 937: sms: `# POST /api/v1/sms/forward\ncurl -X POST "http://192.168.1.1/api/v1/sms/forward" \\\n  -H "Authorization: Bearer YOUR_API_KEY" \\\n  -H "Content-Type: application/json" \\\n  -d '{"phone":"0712XXXXXX","message":"Hello from router"}'`,
+Line 938: devices: `# GET /api/v1/devices\ncurl -X GET "http://192.168.1.1/api/v1/devices" \\\n  -H "Authorization: Bearer YOUR_API_KEY"\n\n# Response:\n{\n  "devices": [\n    { "name": "Laptop", "ip": "192.168.1.100", "mac": "B8:27:EB:44:AA:12" }\n  ]\n}`

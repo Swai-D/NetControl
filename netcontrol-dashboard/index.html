@@ -1,0 +1,1584 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>NetControl — ZLT X25 Dashboard</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+
+    <!-- ── SIDEBAR ── -->
+    <nav class="sidebar">
+        <div class="sidebar-brand">
+            <div class="brand-tag">NetControl</div>
+            <div class="brand-name">ZLT X25</div>
+            <div class="brand-model">Airtel 5G Router</div>
+        </div>
+        <div class="sidebar-status">
+            <div class="status-dot"></div>
+            <span class="status-text">Online</span>
+        </div>
+        <div class="nav">
+            <div class="nav-category">Monitor</div>
+            <div class="nav-item active" onclick="switchPanel('dashboard')"><span class="nav-icon">📊</span><span>Dashboard</span></div>
+            <div class="nav-item" onclick="switchPanel('livesignal')"><span class="nav-icon">📡</span><span>Live Signal</span></div>
+
+            <div class="nav-category">WiFi</div>
+            <div class="nav-item" onclick="switchPanel('wificonfig')"><span class="nav-icon">📶</span><span>Wi-Fi Config</span></div>
+            <div class="nav-item" onclick="switchPanel('devices')"><span class="nav-icon">📱</span><span>Connected Devices</span></div>
+
+            <div class="nav-category">Security</div>
+            <div class="nav-item" onclick="switchPanel('imei')"><span class="nav-icon">🛡️</span><span>Identity &amp; IMEI Flash</span></div>
+            <div class="nav-item" onclick="switchPanel('dmz')"><span class="nav-icon">🎯</span><span>DMZ &amp; Port Forward</span></div>
+
+            <div class="nav-category">Automation</div>
+            <div class="nav-item" onclick="switchPanel('ussd')"><span class="nav-icon">💬</span><span>USSD &amp; SMS Gateway</span></div>
+
+            <div class="nav-category">AI &amp; Agents</div>
+            <div class="nav-item" onclick="switchPanel('ai')"><span class="nav-icon">🧠</span><span>AI Intelligence</span></div>
+
+            <div class="nav-category">Developer</div>
+            <div class="nav-item" onclick="switchPanel('developer')"><span class="nav-icon">🔌</span><span>Developer API</span></div>
+
+            <div class="nav-category">System</div>
+            <div class="nav-item" onclick="switchPanel('settings')"><span class="nav-icon">⚙️</span><span>Router Settings</span></div>
+
+            <!-- 🔴 HOTSPOT & VOUCHER - NEW -->
+            <div class="nav-category">Commercial</div>
+            <div class="nav-item" onclick="switchPanel('hotspot')"><span class="nav-icon">🎫</span><span>Hotspot &amp; Voucher</span></div>
+        </div>
+        <div class="sidebar-footer">
+            <div class="ip-display">192.168.1.1</div>
+            <div style="margin-top:2px">Gateway</div>
+        </div>
+    </nav>
+
+    <!-- ── MAIN ── -->
+    <main class="main">
+
+        <!-- TOPBAR -->
+        <div class="topbar">
+            <div>
+                <div class="page-title" id="page-title">Dashboard</div>
+                <div class="page-sub" id="page-sub">Real-time monitoring — ZLT X25</div>
+            </div>
+            <div class="topbar-actions">
+                <span id="live-clock" style="font-family:var(--mono);font-size:12px;color:var(--muted)"></span>
+                <div id="live-weather"><span>☀️</span><span class="weather-temp" style="color:var(--cyan);font-weight:600">--°C</span></div>
+                <button class="btn btn-ghost" onclick="doReboot()">🔄 Reboot</button>
+                <button class="btn btn-primary" onclick="doSpeedtest()">⚡ Speed Test</button>
+            </div>
+        </div>
+
+        <div class="content">
+
+            <!-- ═══════════════════════════════════════════════════════════════
+            PANEL 1: 📊 DASHBOARD
+            ═══════════════════════════════════════════════════════════════ -->
+            <div class="panel active" id="panel-dashboard">
+
+                <!-- Stat Cards -->
+                <div class="stat-grid">
+                    <div class="stat-card" style="--accent:var(--cyan)">
+                        <div class="stat-icon">📡</div>
+                        <div class="stat-label">Download Speed</div>
+                        <div class="stat-value" id="dl-speed">--<span class="stat-unit">Mbps</span></div>
+                        <div class="stat-change" style="color:var(--cyan)">5G NR Band</div>
+                    </div>
+                    <div class="stat-card" style="--accent:var(--green)">
+                        <div class="stat-icon">⬆️</div>
+                        <div class="stat-label">Upload Speed</div>
+                        <div class="stat-value" id="ul-speed">--<span class="stat-unit">Mbps</span></div>
+                        <div class="stat-change" style="color:var(--green)">Live</div>
+                    </div>
+                    <div class="stat-card" style="--accent:var(--yellow)">
+                        <div class="stat-icon">📱</div>
+                        <div class="stat-label">Connected Devices</div>
+                        <div class="stat-value" id="device-count">7</div>
+                        <div class="stat-change" style="color:var(--muted)">2 on 2.4G · 5 on 5G</div>
+                    </div>
+                    <div class="stat-card" style="--accent:var(--purple)">
+                        <div class="stat-icon">⏱️</div>
+                        <div class="stat-label">Uptime</div>
+                        <div class="stat-value" id="uptime-val">--</div>
+                        <div class="stat-change" style="color:var(--muted)">Since last reboot</div>
+                    </div>
+                </div>
+
+                <!-- SIM Balance Row -->
+                <div class="stat-grid" style="margin-bottom:24px;">
+                    <div class="stat-card" style="--accent:var(--purple)">
+                        <div class="stat-icon">📱</div>
+                        <div class="stat-label">📱 SIM Balance</div>
+                        <div class="stat-value" id="sim-balance">24.5 <span class="stat-unit">GB</span></div>
+                        <div class="stat-change" style="color:var(--muted);">
+                            <span id="sim-operator" style="color:var(--cyan);">Airtel</span> · 
+                            <span id="sim-status" style="color:var(--green);">● Home</span>
+                        </div>
+                    </div>
+                    <div class="stat-card" style="--accent:var(--yellow)">
+                        <div class="stat-icon">⏳</div>
+                        <div class="stat-label">📅 Data Expiry</div>
+                        <div class="stat-value" id="data-expiry">5 <span class="stat-unit">Days</span></div>
+                        <div class="stat-change" style="color:var(--yellow);">⚠️ Ends: <span id="expiry-date">2026-06-27</span></div>
+                    </div>
+                    <div class="stat-card" style="--accent:var(--cyan)">
+                        <div class="stat-icon">📶</div>
+                        <div class="stat-label">📡 Network Mode</div>
+                        <div class="stat-value" id="network-mode-display">5G NSA</div>
+                        <div class="stat-change" style="color:var(--cyan);">● Band: <span id="current-band">n3</span></div>
+                    </div>
+                    <div class="stat-card" style="--accent:var(--green)">
+                        <div class="stat-icon">📊</div>
+                        <div class="stat-label">📈 Today's Usage</div>
+                        <div class="stat-value" id="today-usage">2.4 <span class="stat-unit">GB</span></div>
+                        <div class="stat-change" style="color:var(--muted);">Remaining: <span id="remaining-data" style="color:var(--green);">22.1 GB</span></div>
+                    </div>
+                </div>
+
+                <!-- Signal + Speed Test -->
+                <div class="signal-section">
+                    <div class="signal-card">
+                        <h3>📡 Signal Strength — Live</h3>
+                        <div class="signal-meter" id="signal-bars">
+                            <div class="signal-bar" style="height:20%"></div>
+                            <div class="signal-bar" style="height:35%"></div>
+                            <div class="signal-bar" style="height:50%"></div>
+                            <div class="signal-bar" style="height:65%"></div>
+                            <div class="signal-bar" style="height:80%"></div>
+                            <div class="signal-bar" style="height:95%"></div>
+                        </div>
+                        <div class="signal-readout">
+                            <div class="readout-item">
+                                <div class="readout-label">RSRP</div>
+                                <div class="readout-value" id="rsrp-val">-78 <span style="font-size:12px;color:var(--muted)">dBm</span></div>
+                            </div>
+                            <div class="readout-item">
+                                <div class="readout-label">SINR</div>
+                                <div class="readout-value" id="sinr-val">18 <span style="font-size:12px;color:var(--muted)">dB</span></div>
+                            </div>
+                            <div class="readout-item">
+                                <div class="readout-label">RSRQ</div>
+                                <div class="readout-value" id="rsrq-val">-9 <span style="font-size:12px;color:var(--muted)">dB</span></div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="signal-card">
+                        <h3>⚡ Speed Test Results</h3>
+                        <div class="speed-gauges">
+                            <div class="gauge-wrap">
+                                <div class="gauge-circle" id="dl-gauge">
+                                    <div class="gauge-val" id="dl-gauge-val">--</div>
+                                    <div class="gauge-unit">Mbps</div>
+                                </div>
+                                <div class="gauge-label">⬇ Download</div>
+                            </div>
+                            <div class="gauge-wrap">
+                                <div class="gauge-circle" id="ul-gauge">
+                                    <div class="gauge-val" id="ul-gauge-val">--</div>
+                                    <div class="gauge-unit">Mbps</div>
+                                </div>
+                                <div class="gauge-label">⬆ Upload</div>
+                            </div>
+                            <div class="gauge-wrap">
+                                <div class="gauge-circle" id="ping-gauge">
+                                    <div class="gauge-val" id="ping-val">--</div>
+                                    <div class="gauge-unit">ms</div>
+                                </div>
+                                <div class="gauge-label">📶 Ping</div>
+                            </div>
+                        </div>
+                        <div style="text-align:center;margin-top:10px">
+                            <button class="btn btn-primary" onclick="doSpeedtest()" style="font-size:13px">▶ Run Speed Test</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Today's Traffic + Historical Traffic Summary -->
+                <div class="chart-card">
+                    <div class="section-header">
+                        <span class="section-title">📊 Today's Traffic</span>
+                        <div style="display:flex;gap:16px;font-size:12px;flex-wrap:wrap;">
+                            <span style="color:var(--cyan)">● Download: <strong id="total-dl">0</strong> GB</span>
+                            <span style="color:var(--green)">● Upload: <strong id="total-ul">0</strong> GB</span>
+                        </div>
+                    </div>
+                    <div class="chart-container">
+                        <canvas id="traffic-chart" height="120"></canvas>
+                    </div>
+                </div>
+
+                <!-- Historical Traffic Summary Box -->
+                <div class="settings-card" style="margin-bottom:24px;">
+                    <h3>📈 Historical Traffic Summary</h3>
+                    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:14px;margin-top:4px;">
+                        <div style="background:var(--surface);padding:14px 16px;border-radius:8px;border:1px solid var(--border);">
+                            <div style="font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:1px;">Today</div>
+                            <div style="font-family:var(--mono);font-size:22px;font-weight:700;color:var(--cyan);margin-top:4px;">2.4 <span style="font-size:14px;color:var(--muted);">GB</span></div>
+                            <div style="font-size:11px;color:var(--green);margin-top:2px;">⬆ +12% vs yesterday</div>
+                        </div>
+                        <div style="background:var(--surface);padding:14px 16px;border-radius:8px;border:1px solid var(--border);">
+                            <div style="font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:1px;">This Week</div>
+                            <div style="font-family:var(--mono);font-size:22px;font-weight:700;color:var(--cyan);margin-top:4px;">18.7 <span style="font-size:14px;color:var(--muted);">GB</span></div>
+                            <div style="font-size:11px;color:var(--muted);margin-top:2px;">Avg 2.7 GB/day</div>
+                        </div>
+                        <div style="background:var(--surface);padding:14px 16px;border-radius:8px;border:1px solid var(--border);">
+                            <div style="font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:1px;">This Month</div>
+                            <div style="font-family:var(--mono);font-size:22px;font-weight:700;color:var(--cyan);margin-top:4px;">34.7 <span style="font-size:14px;color:var(--muted);">GB</span></div>
+                            <div style="font-size:11px;color:var(--yellow);margin-top:2px;">⚠ 65.3 GB remaining</div>
+                        </div>
+                        <div style="background:var(--surface);padding:14px 16px;border-radius:8px;border:1px solid var(--border);">
+                            <div style="font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:1px;">Peak Day</div>
+                            <div style="font-family:var(--mono);font-size:22px;font-weight:700;color:var(--yellow);margin-top:4px;">4.2 <span style="font-size:14px;color:var(--muted);">GB</span></div>
+                            <div style="font-size:11px;color:var(--muted);margin-top:2px;">Jun 12, 2026</div>
+                        </div>
+                    </div>
+                    <div style="margin-top:12px;padding:10px 14px;background:var(--surface);border-radius:6px;border:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+                        <span style="font-size:12px;color:var(--muted);">📊 Last 30 days total: <strong style="color:var(--text);">34.7 GB</strong></span>
+                        <button class="btn btn-ghost" style="font-size:11px;padding:4px 12px;" onclick="exportTrafficLog()">📥 Export CSV</button>
+                    </div>
+                </div>
+
+                <!-- WAN Geolocation + Ping Monitor -->
+                <div class="signal-section">
+                    <div class="signal-card">
+                        <h3>🌍 Live WAN IP Geolocation</h3>
+                        <div class="ping-target-row">
+                            <span class="ping-target" style="color:var(--muted)">🔗 Public IP</span>
+                            <span style="font-family:var(--mono);color:var(--cyan);font-weight:600">102.214.45.118</span>
+                        </div>
+                        <div class="ping-target-row">
+                            <span class="ping-target" style="color:var(--muted)">📍 Region</span>
+                            <span style="font-family:var(--mono);color:var(--cyan);font-weight:600">Dar es Salaam, TZ</span>
+                        </div>
+                        <div class="ping-target-row">
+                            <span class="ping-target" style="color:var(--muted)">🏢 ISP</span>
+                            <span style="font-family:var(--mono);color:var(--cyan);font-weight:600">Airtel Tanzania PLC</span>
+                        </div>
+                        <div class="ping-target-row">
+                            <span class="ping-target" style="color:var(--muted)">🛰️ ASN</span>
+                            <span style="font-family:var(--mono);color:var(--cyan);font-weight:600">AS36926</span>
+                        </div>
+                    </div>
+
+                    <div class="signal-card">
+                        <h3>📶 Real-time Network Ping Monitor</h3>
+                        <div class="ping-target-row">
+                            <span class="ping-target">google.com</span>
+                            <div class="ping-bar-track"><div class="ping-bar-fill" style="width:22%;background:var(--green)"></div></div>
+                            <span class="ping-ms" id="ping-google" style="color:var(--green)">14ms</span>
+                        </div>
+                        <div class="ping-target-row">
+                            <span class="ping-target">cloudflare.com</span>
+                            <div class="ping-bar-track"><div class="ping-bar-fill" style="width:18%;background:var(--green)"></div></div>
+                            <span class="ping-ms" id="ping-cf" style="color:var(--green)">11ms</span>
+                        </div>
+                        <div class="ping-target-row">
+                            <span class="ping-target">whatsapp.com</span>
+                            <div class="ping-bar-track"><div class="ping-bar-fill" style="width:35%;background:var(--yellow)"></div></div>
+                            <span class="ping-ms" id="ping-wa" style="color:var(--yellow)">38ms</span>
+                        </div>
+                        <div class="ping-target-row">
+                            <span class="ping-target">airtel.co.tz</span>
+                            <div class="ping-bar-track"><div class="ping-bar-fill" style="width:15%;background:var(--green)"></div></div>
+                            <span class="ping-ms" id="ping-airtel" style="color:var(--green)">9ms</span>
+                        </div>
+
+                        <!-- Custom Ping Input -->
+                        <div style="margin-top:12px;padding-top:12px;border-top:1px solid var(--border);">
+                            <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+                                <span style="font-size:11px;color:var(--muted);">🎯 Custom Ping:</span>
+                                <input type="text" class="form-input" id="custom-ping-target" placeholder="server.local or 192.168.1.1" style="flex:1;min-width:160px;font-family:var(--mono);font-size:12px;">
+                                <button class="btn btn-ghost" style="border-color:var(--cyan);color:var(--cyan);padding:4px 12px;font-size:11px;" onclick="runCustomPing()">▶ Ping</button>
+                            </div>
+                            <div id="custom-ping-result" style="margin-top:6px;font-family:var(--mono);font-size:12px;display:none;">
+                                <span id="custom-ping-ms" style="color:var(--green);">-- ms</span>
+                                <span style="color:var(--muted);margin-left:8px;" id="custom-ping-ip">--</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+
+            <!-- ═══════════════════════════════════════════════════════════════
+            PANEL 2: 📡 LIVE SIGNAL
+            ═══════════════════════════════════════════════════════════════ -->
+            <div class="panel" id="panel-livesignal">
+
+                <div class="stat-grid" style="grid-template-columns:repeat(3,1fr);">
+                    <div class="stat-card" style="--accent:var(--cyan)">
+                        <div class="stat-label">RSRP (Signal Power)</div>
+                        <div class="stat-value" id="live-rsrp-big">-74 <span class="stat-unit">dBm</span></div>
+                        <div class="stat-change" style="color:var(--green);">● Excellent</div>
+                    </div>
+                    <div class="stat-card" style="--accent:var(--green)">
+                        <div class="stat-label">SINR (Signal-to-Noise)</div>
+                        <div class="stat-value" id="live-sinr-big">18.5 <span class="stat-unit">dB</span></div>
+                        <div class="stat-change" style="color:var(--green);">● Clean Signal</div>
+                    </div>
+                    <div class="stat-card" style="--accent:var(--yellow)">
+                        <div class="stat-label">RSRQ (Signal Quality)</div>
+                        <div class="stat-value" id="live-rsrq-big">-11 <span class="stat-unit">dB</span></div>
+                        <div class="stat-change" style="color:var(--yellow);">● Normal</div>
+                    </div>
+                </div>
+
+                <div class="signal-section">
+                    <div class="signal-card">
+                        <h3>📡 Live Signal Bars</h3>
+                        <div class="signal-meter" id="signal-bars-big" style="height:80px;">
+                            <div class="signal-bar" style="height:20%"></div>
+                            <div class="signal-bar" style="height:35%"></div>
+                            <div class="signal-bar" style="height:50%"></div>
+                            <div class="signal-bar" style="height:65%"></div>
+                            <div class="signal-bar" style="height:80%"></div>
+                            <div class="signal-bar" style="height:95%"></div>
+                        </div>
+                        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px;margin-top:12px;">
+                            <div><span style="color:var(--muted);font-size:11px;">Cell ID (PCI)</span><br><span style="font-family:var(--mono);font-size:18px;font-weight:700;color:var(--cyan);" id="live-cell-id-big">241</span></div>
+                            <div><span style="color:var(--muted);font-size:11px;">EARFCN</span><br><span style="font-family:var(--mono);font-size:18px;font-weight:700;color:var(--cyan);" id="live-earfcn-big">1650</span></div>
+                            <div><span style="color:var(--muted);font-size:11px;">CQI</span><br><span style="font-family:var(--mono);font-size:18px;font-weight:700;color:var(--green);" id="live-cqi-big">12 / 15</span></div>
+                            <div><span style="color:var(--muted);font-size:11px;">Band</span><br><span style="font-family:var(--mono);font-size:18px;font-weight:700;color:var(--cyan);" id="live-band-big">n3</span></div>
+                        </div>
+                        <div style="margin-top:14px;display:flex;gap:8px;flex-wrap:wrap;">
+                            <button class="btn btn-primary" style="font-size:12px;padding:5px 14px;" onclick="refreshSignalMetrics()">🔄 Refresh</button>
+                            <button class="btn btn-ghost" style="font-size:12px;padding:5px 14px;border-color:var(--purple);color:var(--purple);" onclick="lockCellID()">🔒 Lock PCI</button>
+                            <button class="btn btn-ghost" style="font-size:12px;padding:5px 14px;" onclick="exportSignalLog()">📥 Export Log</button>
+                        </div>
+                        <div id="signal-lock-status" style="margin-top:10px;font-size:12px;color:var(--muted);font-family:var(--mono);display:none;">
+                            <span style="color:var(--purple);">🔒</span> PCI Locked: <span id="locked-pci-display" style="color:var(--cyan);">--</span>
+                        </div>
+                    </div>
+
+                    <div class="signal-card">
+                        <h3>📊 Signal Quality Metrics</h3>
+                        <div style="display:flex;flex-direction:column;gap:10px;margin-top:8px;">
+                            <div>
+                                <div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:4px;"><span style="color:var(--muted);">RSRP</span><span id="rsrp-metric" style="font-family:var(--mono);color:var(--green);">-74 dBm</span></div>
+                                <div class="progress-bar"><div class="progress-fill" style="width:85%;background:var(--green);" id="rsrp-progress"></div></div>
+                            </div>
+                            <div>
+                                <div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:4px;"><span style="color:var(--muted);">SINR</span><span id="sinr-metric" style="font-family:var(--mono);color:var(--green);">18.5 dB</span></div>
+                                <div class="progress-bar"><div class="progress-fill" style="width:78%;background:var(--green);" id="sinr-progress"></div></div>
+                            </div>
+                            <div>
+                                <div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:4px;"><span style="color:var(--muted);">RSRQ</span><span id="rsrq-metric" style="font-family:var(--mono);color:var(--yellow);">-11 dB</span></div>
+                                <div class="progress-bar"><div class="progress-fill" style="width:60%;background:var(--yellow);" id="rsrq-progress"></div></div>
+                            </div>
+                            <div>
+                                <div style="display:flex;justify-content:space-between;font-size:12px;margin-bottom:4px;"><span style="color:var(--muted);">CQI</span><span id="cqi-metric" style="font-family:var(--mono);color:var(--green);">12 / 15</span></div>
+                                <div class="progress-bar"><div class="progress-fill" style="width:80%;background:var(--green);" id="cqi-progress"></div></div>
+                            </div>
+                        </div>
+                        <div style="margin-top:14px;padding:10px 14px;background:var(--surface);border-radius:6px;border:1px solid var(--border);">
+                            <span style="font-size:11px;color:var(--muted);">📡 Last updated: <span id="signal-last-update-big" style="font-family:var(--mono);color:var(--text);">Just now</span></span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Frequency Band Locking -->
+                <div class="settings-card">
+                    <h3>📡 Frequency Band Locking (Cell Lock)</h3>
+                    <p style="font-size:12px;color:var(--muted);margin-bottom:14px;line-height:1.4;">
+                        Chagua 4G/5G Bands unazotaka router ijifunge (lock) ili kuongeza utulivu wa mtandao.
+                        <span style="color:var(--cyan);font-family:var(--mono);">ZLT X25: N1/N3/N5/N7/N8/N20/N28/N38/N40/N41/N77/N78</span>
+                    </p>
+                    <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:16px;">
+                        <label class="band-checkbox">
+                            <input type="checkbox" name="freq-band" value="N1" checked style="accent-color:var(--cyan);width:16px;height:16px;">
+                            <span><strong>N1</strong> <span style="color:var(--muted);font-size:11px;">2100 MHz</span></span>
+                        </label>
+                        <label class="band-checkbox">
+                            <input type="checkbox" name="freq-band" value="N3" checked style="accent-color:var(--cyan);width:16px;height:16px;">
+                            <span><strong>N3</strong> <span style="color:var(--muted);font-size:11px;">1800 MHz</span></span>
+                        </label>
+                        <label class="band-checkbox">
+                            <input type="checkbox" name="freq-band" value="N7" style="accent-color:var(--cyan);width:16px;height:16px;">
+                            <span><strong>N7</strong> <span style="color:var(--muted);font-size:11px;">2600 MHz</span></span>
+                        </label>
+                        <label class="band-checkbox">
+                            <input type="checkbox" name="freq-band" value="N28" style="accent-color:var(--cyan);width:16px;height:16px;">
+                            <span><strong>N28</strong> <span style="color:var(--muted);font-size:11px;">700 MHz</span></span>
+                        </label>
+                        <label class="band-checkbox">
+                            <input type="checkbox" name="freq-band" value="N38" style="accent-color:var(--cyan);width:16px;height:16px;">
+                            <span><strong>N38</strong> <span style="color:var(--muted);font-size:11px;">2600 MHz TDD</span></span>
+                        </label>
+                        <label class="band-checkbox">
+                            <input type="checkbox" name="freq-band" value="N40" style="accent-color:var(--cyan);width:16px;height:16px;">
+                            <span><strong>N40</strong> <span style="color:var(--muted);font-size:11px;">2300 MHz TDD</span></span>
+                        </label>
+                        <label class="band-checkbox">
+                            <input type="checkbox" name="freq-band" value="N41" style="accent-color:var(--cyan);width:16px;height:16px;">
+                            <span><strong>N41</strong> <span style="color:var(--muted);font-size:11px;">2500 MHz TDD</span></span>
+                        </label>
+                        <label class="band-checkbox">
+                            <input type="checkbox" name="freq-band" value="N78" style="accent-color:var(--cyan);width:16px;height:16px;">
+                            <span><strong>N78</strong> <span style="color:var(--muted);font-size:11px;">3500 MHz (5G)</span></span>
+                        </label>
+                    </div>
+                    <div style="display:flex;gap:10px;flex-wrap:wrap;">
+                        <button class="btn btn-primary" style="flex:1;min-width:140px;" onclick="applyBandLock()">🔒 Apply Band Lock</button>
+                        <button class="btn btn-ghost" style="flex:1;min-width:140px;" onclick="resetBandLock()">🔄 Reset to Auto</button>
+                    </div>
+                    <div id="band-lock-status" style="margin-top:10px;font-size:12px;color:var(--muted);font-family:var(--mono);display:none;">
+                        <span style="color:var(--green);">●</span> Current Lock: <span id="current-locked-bands">Auto (All Bands)</span>
+                    </div>
+                </div>
+
+            </div>
+
+            <!-- ═══════════════════════════════════════════════════════════════
+            PANEL 3: 📶 Wi-Fi CONFIG
+            ═══════════════════════════════════════════════════════════════ -->
+            <div class="panel" id="panel-wificonfig">
+                <div class="settings-grid">
+                    <div class="settings-card">
+                        <h3>📶 2.4 GHz Network (Airtel_X25A_2927)</h3>
+                        <div class="form-group">
+                            <label class="form-label">Network Name (SSID)</label>
+                            <input class="form-input" value="Airtel_X25A_2927">
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">Password</label>
+                            <div style="display:flex;gap:8px;">
+                                <input class="form-input" type="password" id="wifi-password-2g" value="CA03485D" style="flex:1;font-family:var(--mono);">
+                                <button class="password-toggle-btn" onclick="toggleWifiPassword('2g')">👁️</button>
+                            </div>
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">Max Connected Devices</label>
+                            <div style="display:flex;gap:10px;align-items:center;">
+                                <input type="number" class="form-input" id="max-stations-2g" value="32" min="1" max="64" style="max-width:100px;font-family:var(--mono);text-align:center;">
+                                <span style="font-size:12px;color:var(--muted);">devices (1-64)</span>
+                            </div>
+                            <div style="font-size:10px;color:var(--muted);margin-top:4px;">💡 Ongeza ukomo ili kuzuia overload ya Wi-Fi</div>
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">Security Mode</label>
+                            <select class="form-select"><option>WPA2-PSK</option><option>WPA3</option><option>WPA2/WPA3 Mixed</option></select>
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">Channel</label>
+                            <select class="form-select"><option>Auto</option><option>1</option><option>6</option><option>11</option></select>
+                        </div>
+                        <div class="toggle-row">
+                            <div><div class="toggle-label">Broadcast SSID</div><div class="toggle-sub">Show network to nearby devices</div></div>
+                            <div class="toggle on" onclick="toggleEl(this)"></div>
+                        </div>
+                        <button class="btn btn-primary" style="width:100%;margin-top:14px" onclick="saveSettings('2.4GHz')">Save 2.4 GHz Settings</button>
+                    </div>
+
+                    <div class="settings-card">
+                        <h3>📶 5 GHz Network (Airtel_X25A_2927_5G)</h3>
+                        <div class="form-group">
+                            <label class="form-label">Network Name (SSID)</label>
+                            <input class="form-input" value="Airtel_X25A_2927_5G">
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">Password</label>
+                            <div style="display:flex;gap:8px;">
+                                <input class="form-input" type="password" id="wifi-password-5g" value="CA03485D" style="flex:1;font-family:var(--mono);">
+                                <button class="password-toggle-btn" onclick="toggleWifiPassword('5g')">👁️</button>
+                            </div>
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">Max Connected Devices</label>
+                            <div style="display:flex;gap:10px;align-items:center;">
+                                <input type="number" class="form-input" id="max-stations-5g" value="32" min="1" max="64" style="max-width:100px;font-family:var(--mono);text-align:center;">
+                                <span style="font-size:12px;color:var(--muted);">devices (1-64)</span>
+                            </div>
+                            <div style="font-size:10px;color:var(--muted);margin-top:4px;">💡 Ongeza ukomo ili kuzuia overload ya Wi-Fi</div>
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">Security Mode</label>
+                            <select class="form-select"><option>WPA2-PSK</option><option>WPA3</option><option>WPA2/WPA3 Mixed</option></select>
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">Channel Width</label>
+                            <select class="form-select"><option>80 MHz</option><option>40 MHz</option><option>20 MHz</option></select>
+                        </div>
+                        <div class="toggle-row">
+                            <div><div class="toggle-label">Band Steering</div><div class="toggle-sub">Push capable devices to 5 GHz</div></div>
+                            <div class="toggle on" onclick="toggleEl(this)"></div>
+                        </div>
+                        <button class="btn btn-primary" style="width:100%;margin-top:14px" onclick="saveSettings('5GHz')">Save 5 GHz Settings</button>
+                    </div>
+
+                    <div class="settings-card">
+                        <h3>🔑 Guest Network</h3>
+                        <div class="toggle-row">
+                            <div><div class="toggle-label">Enable Guest Network</div><div class="toggle-sub">Isolated from main network</div></div>
+                            <div class="toggle" onclick="toggleEl(this)"></div>
+                        </div>
+                        <div class="form-group" style="margin-top:12px">
+                            <label class="form-label">Guest SSID</label>
+                            <input class="form-input" value="ZLT_Guest_Free" placeholder="Guest Network Name">
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">Speed Limit</label>
+                            <select class="form-select"><option>5 Mbps</option><option>10 Mbps</option><option>Unlimited</option></select>
+                        </div>
+                        <div class="form-group">
+                            <label class="form-label">Max Devices</label>
+                            <input class="form-input" type="number" value="5">
+                        </div>
+                        <button class="btn btn-success" style="width:100%;margin-top:4px" onclick="saveSettings('Guest')">Activate Guest Network</button>
+                    </div>
+
+                    <div class="settings-card">
+                        <h3>🔒 Security &amp; Firewall</h3>
+                        <div class="toggle-row">
+                            <div><div class="toggle-label">Firewall</div><div class="toggle-sub">Block unauthorized incoming connections</div></div>
+                            <div class="toggle on" onclick="toggleEl(this)"></div>
+                        </div>
+                        <div class="toggle-row">
+                            <div><div class="toggle-label">DoS Protection</div><div class="toggle-sub">Protect against flood attacks</div></div>
+                            <div class="toggle on" onclick="toggleEl(this)"></div>
+                        </div>
+                        <div class="toggle-row">
+                            <div><div class="toggle-label">MAC Filter Whitelist</div><div class="toggle-sub">Only allow known devices</div></div>
+                            <div class="toggle" onclick="toggleEl(this)"></div>
+                        </div>
+                        <div class="toggle-row">
+                            <div><div class="toggle-label">VPN Passthrough</div><div class="toggle-sub">Allow VPN connections</div></div>
+                            <div class="toggle on" onclick="toggleEl(this)"></div>
+                        </div>
+                        <div class="form-group" style="margin-top:12px">
+                            <label class="form-label">Admin Password</label>
+                            <input class="form-input" type="password" placeholder="Change admin password...">
+                        </div>
+                        <button class="btn btn-danger" style="width:100%;margin-top:4px" onclick="saveSettings('Security')">Update Security</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ═══════════════════════════════════════════════════════════════
+            PANEL 4: 📱 CONNECTED DEVICES
+            ═══════════════════════════════════════════════════════════════ -->
+            <div class="panel" id="panel-devices">
+                <div class="section-header">
+                    <span class="section-title">Connected Devices</span>
+                    <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                        <button class="btn btn-ghost" onclick="refreshDevices()">🔄 Refresh</button>
+                        <button class="btn btn-danger" onclick="kickAll()">⛔ Kick All Guests</button>
+                    </div>
+                </div>
+                <div class="table-wrap">
+                    <div class="search-bar">
+                        <input class="search-input" placeholder="🔍 Search device name or MAC..." id="device-search" oninput="filterDevices()">
+                        <button class="btn btn-ghost" onclick="filterDevices()">Filter</button>
+                    </div>
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Device</th>
+                                <th>IP Address</th>
+                                <th>MAC Address</th>
+                                <th>Band</th>
+                                <th>Signal</th>
+                                <th>Usage Today</th>
+                                <th>Bandwidth Limit</th>
+                                <th>Status</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="devices-tbody"></tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- ═══════════════════════════════════════════════════════════════
+            PANEL 5: 🛡️ IDENTITY & IMEI FLASH
+            ═══════════════════════════════════════════════════════════════ -->
+            <div class="panel" id="panel-imei">
+                <div class="settings-grid">
+                    <div class="settings-card">
+                        <h3>🔒 IMEI Changer &amp; Identity Masking</h3>
+                        <p style="font-size:12px;color:var(--muted);margin-bottom:14px;line-height:1.4;">
+                            Badilisha IMEI ya router kwenda ya Smartphone ili kuwezesha matumizi ya bando nafuu za simu za mkononi na kuzuia ISP throttling.
+                            <span style="color:var(--yellow);">⚠️ Tumia kwa uwajibikaji - inaweza kuvunja sheria za ISP.</span>
+                        </p>
+                        <div style="margin-bottom:12px;">
+                            <label class="form-label">Current IMEI</label>
+                            <div style="font-family:var(--mono);color:var(--green);background:var(--surface);padding:8px 12px;border-radius:6px;border:1px solid var(--border);font-size:13px;letter-spacing:1px;display:flex;justify-content:space-between;align-items:center;">
+                                <span id="current-imei-display">358942109876543</span>
+                                <span style="font-size:10px;color:var(--muted);background:var(--bg);padding:2px 6px;border-radius:4px;">ZLT X25</span>
+                            </div>
+                        </div>
+                        <div style="margin-bottom:14px;">
+                            <label class="form-label">New IMEI (15 Digits)</label>
+                            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                                <input type="text" class="form-input" id="new-imei-input" placeholder="Weka IMEI mpya au generate" maxlength="15" style="font-family:var(--mono);flex:1;letter-spacing:1px;min-width:160px;">
+                                <button class="btn btn-ghost" style="border-color:var(--purple);color:var(--purple);" onclick="generateMockIMEI()">🎲 Gen</button>
+                                <button class="btn btn-ghost" style="border-color:var(--cyan);color:var(--cyan);" onclick="validateIMEI()">✓ Check</button>
+                            </div>
+                            <div id="imei-validation" style="margin-top:6px;font-size:11px;display:none;"></div>
+                        </div>
+                        <div style="display:flex;gap:10px;flex-wrap:wrap;">
+                            <button class="btn btn-primary" style="flex:1;min-width:180px;background:linear-gradient(135deg,var(--purple),#6d28d9);" onclick="applyIMEIChanger()">⚡ Flash &amp; Reboot</button>
+                            <button class="btn btn-ghost" style="flex:1;min-width:180px;border-color:var(--red);color:var(--red);" onclick="restoreOriginalIMEI()">↩ Restore Original</button>
+                        </div>
+                        <div id="imei-history" style="margin-top:14px;padding:10px 14px;background:var(--surface);border-radius:6px;border:1px solid var(--border);display:none;">
+                            <div style="font-size:11px;color:var(--muted);margin-bottom:6px;text-transform:uppercase;letter-spacing:1px;">Recent IMEI History</div>
+                            <div id="imei-history-list" style="font-family:var(--mono);font-size:12px;color:var(--text);"></div>
+                        </div>
+                    </div>
+
+                    <div class="settings-card">
+                        <h3>🛠️ TTL Spoofing (Bypass Controls)</h3>
+                        <p style="font-size:12px;color:var(--muted);margin-bottom:14px;line-height:1.4;">
+                            Badilisha Time-To-Live (TTL) kwenye packets ili kuzuia ISP kutambua tethering/hotspot.
+                        </p>
+                        <div class="toggle-row" style="flex-direction:column;align-items:flex-start;gap:10px;padding:14px 0;">
+                            <div style="display:flex;justify-content:space-between;width:100%;align-items:center;">
+                                <div>
+                                    <div class="toggle-label" style="font-size:14px;font-weight:600;">🛡️ TTL Spoofing</div>
+                                    <div class="toggle-sub" style="margin-top:4px;">Badilisha TTL ili kuzuia hotspot throttling kutoka kwa ISP</div>
+                                </div>
+                                <div class="toggle" id="ttl-toggle" onclick="toggleTTL(this)"></div>
+                            </div>
+                            <div id="ttl-input-container" style="display:none;width:100%;margin-top:12px;padding-top:14px;border-top:1px dashed var(--border);">
+                                <div style="display:flex;gap:16px;flex-wrap:wrap;align-items:flex-end;">
+                                    <div style="flex:1;min-width:200px;">
+                                        <label class="form-label">Custom TTL Value</label>
+                                        <div style="display:flex;gap:8px;align-items:center;">
+                                            <input type="number" class="form-input" id="ttl-value" value="64" min="1" max="255" style="font-family:var(--mono);max-width:120px;text-align:center;">
+                                            <span style="font-size:12px;color:var(--muted);">Hops (1-255)</span>
+                                        </div>
+                                        <div style="margin-top:8px;font-size:11px;color:var(--muted);line-height:1.4;">
+                                            <span style="color:var(--yellow);">💡</span> <strong>64</strong> = Linux/Android | <strong>128</strong> = Windows | <strong>65</strong> = iOS bypass
+                                        </div>
+                                    </div>
+                                    <div style="display:flex;gap:8px;">
+                                        <button class="btn btn-ghost" style="border-color:var(--cyan);color:var(--cyan);" onclick="saveTTL()">💾 Save TTL</button>
+                                        <button class="btn btn-ghost" style="border-color:var(--yellow);color:var(--yellow);" onclick="testTTL()">🔬 Test TTL</button>
+                                    </div>
+                                </div>
+                                <div id="ttl-status" style="margin-top:12px;padding:10px 14px;background:var(--surface);border-radius:6px;border:1px solid var(--border);font-size:12px;font-family:var(--mono);display:none;">
+                                    <span style="color:var(--green);">●</span> TTL Active: <span id="ttl-current-val" style="color:var(--cyan);font-weight:600;">--</span> | Packets Modified: <span id="ttl-packets-count" style="color:var(--cyan);">0</span>
+                                </div>
+                            </div>
+                        </div>
+                        <div style="margin-top:10px;padding:10px 14px;background:var(--surface);border-radius:6px;border-left:3px solid var(--yellow);font-size:12px;color:var(--muted);line-height:1.5;">
+                            <strong style="color:var(--yellow);">⚠️ Warning:</strong> TTL Spoofing inaweza kuvunja sheria za ISP wengine. Tumia kwa uwajibikaji.
+                        </div>
+                    </div>
+
+                    <div class="settings-card" style="grid-column:1 / -1;">
+                        <h3>🌐 Network Mode &amp; Infrastructure</h3>
+                        <p style="font-size:12px;color:var(--muted);margin-bottom:14px;line-height:1.4;">
+                            Dhibiti jinsi router inavyopokea mtandao wa simu na jinsi inavyosambaza IP.
+                        </p>
+                        <div style="margin-bottom:16px;">
+                            <label class="form-label">Preferred Network Mode</label>
+                            <select class="form-select" id="network-mode-select" style="background:var(--surface);color:var(--text);cursor:pointer;font-family:var(--mono);" onchange="changeNetworkMode(this.value)">
+                                <option value="5g_sa">🚀 5G SA Only (Pure 5G)</option>
+                                <option value="5g_nsa" selected>📡 5G NSA Preferred (Hybrid)</option>
+                                <option value="4g_only">📶 4G LTE Only (Stability)</option>
+                                <option value="auto">⚙️ Auto (Let Router Decide)</option>
+                            </select>
+                            <div id="network-mode-status" style="margin-top:8px;font-size:11px;color:var(--green);font-family:var(--mono);display:none;">
+                                ● Current Mode: <span id="current-mode-display">5G NSA Preferred</span>
+                            </div>
+                        </div>
+                        <div class="toggle-row" style="margin-bottom:0;padding-top:10px;border-top:1px dashed var(--border);">
+                            <div>
+                                <div class="toggle-label" style="font-size:14px;font-weight:600;">🔌 IP Passthrough (Bridge Mode)</div>
+                                <div class="toggle-sub" style="margin-top:4px;">Zima router routing na upeleke Public IP moja kwa moja kwenye Mikrotik/Firewall</div>
+                            </div>
+                            <div class="toggle" id="bridge-toggle" onclick="toggleBridgeMode(this)"></div>
+                        </div>
+                        <div id="bridge-warning" style="display:none;margin-top:12px;padding:10px 14px;background:var(--bg);border-radius:6px;border-left:3px solid var(--red);font-size:12px;color:var(--red);line-height:1.5;">
+                            <strong>⚠️ Warning:</strong> Ukiwasha Bridge Mode, DHCP Server ya router itazimwa. Kadi hii haitapatikana kwa IP ya sasa mpaka u-reset router.
+                        </div>
+
+                        <!-- APN Settings -->
+                        <div style="margin-top:16px;padding-top:16px;border-top:1px solid var(--border);">
+                            <h4 style="font-size:13px;color:#fff;margin-bottom:12px;">📶 APN Configuration</h4>
+                            <p style="font-size:12px;color:var(--muted);margin-bottom:14px;line-height:1.4;">
+                                Badilisha Access Point Name (APN) kulingana na mtandao wako. Hii ni muhimu kwa router kujiunganisha na mtandao wa simu.
+                            </p>
+                            <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;">
+                                <div>
+                                    <label class="form-label">APN Name</label>
+                                    <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                                        <select class="form-select" id="apn-select" style="flex:1;min-width:160px;font-family:var(--mono);" onchange="updateAPN(this.value)">
+                                            <option value="internet">Internet (Default)</option>
+                                            <option value="airtel">Airtel Tanzania</option>
+                                            <option value="vodacom">Vodacom Tanzania</option>
+                                            <option value="tigo">Tigo Tanzania</option>
+                                            <option value="halotel">Halotel Tanzania</option>
+                                            <option value="custom">Custom...</option>
+                                        </select>
+                                        <button class="btn btn-ghost" style="border-color:var(--cyan);color:var(--cyan);min-width:80px;" onclick="applyAPN()">Apply</button>
+                                    </div>
+                                    <div id="apn-status" style="margin-top:8px;font-size:11px;color:var(--green);font-family:var(--mono);display:none;">
+                                        ● APN Active: <span id="current-apn" style="color:var(--cyan);">internet</span>
+                                    </div>
+                                </div>
+                                <div>
+                                    <label class="form-label">Custom APN</label>
+                                    <div style="display:flex;gap:8px;">
+                                        <input type="text" class="form-input" id="custom-apn-input" placeholder="Weka APN yako mwenyewe..." style="flex:1;font-family:var(--mono);">
+                                        <button class="btn btn-ghost" style="border-color:var(--purple);color:var(--purple);min-width:80px;" onclick="setCustomAPN()">Save</button>
+                                    </div>
+                                </div>
+                            </div>
+                            <div style="margin-top:12px;padding:8px 12px;background:var(--bg);border-radius:6px;border-left:3px solid var(--yellow);font-size:11px;color:var(--muted);">
+                                💡 <strong>Tip:</strong> Airtel = "airtel" | Vodacom = "vodacom" | Tigo = "tigo" | Halotel = "halotel"
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ═══════════════════════════════════════════════════════════════
+            PANEL 6: 🎯 DMZ & PORT FORWARD
+            ═══════════════════════════════════════════════════════════════ -->
+            <div class="panel" id="panel-dmz">
+                <div class="settings-grid">
+                    <div class="settings-card">
+                        <h3>🎯 DMZ Hosting</h3>
+                        <p style="font-size:12px;color:var(--muted);margin-bottom:14px;line-height:1.4;">
+                            Weka kifaa kwenye DMZ ili kufichua bandari zake zote kwenye mtandao wa nje.
+                        </p>
+                        <div style="margin-bottom:14px;padding-bottom:14px;border-bottom:1px solid var(--border);">
+                            <label class="form-label">DMZ Target IP</label>
+                            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                                <input type="text" class="form-input" id="dmz-ip" value="192.168.1.105" placeholder="192.168.1.X" style="font-family:var(--mono);max-width:160px;text-align:center;">
+                                <button class="btn btn-ghost" style="border-color:var(--yellow);color:var(--yellow);min-width:100px;" onclick="toggleDMZ()" id="dmz-btn">Enable DMZ</button>
+                                <button class="btn btn-ghost" style="border-color:var(--red);color:var(--red);min-width:100px;display:none;" onclick="disableDMZ()" id="dmz-disable-btn">Disable DMZ</button>
+                            </div>
+                            <div id="dmz-status" style="margin-top:8px;font-size:11px;color:var(--muted);font-family:var(--mono);display:none;">
+                                <span style="color:var(--green);">●</span> DMZ Active: <span id="dmz-active-ip" style="color:var(--cyan);">--</span> | All ports exposed
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="settings-card">
+                        <h3>🔀 Port Forwarding Rules</h3>
+                        <p style="font-size:12px;color:var(--muted);margin-bottom:14px;line-height:1.4;">
+                            Fungua njia (Ports) ili kuruhusu vifaa vya ndani kufikiwa ukiwa nje ya ofisi/nyumbani.
+                        </p>
+                        <div>
+                            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+                                <label class="form-label" style="margin-bottom:0;">Quick Port Forward Rules</label>
+                                <span style="font-size:11px;color:var(--muted);"><span id="pf-count">0</span> rules active</span>
+                            </div>
+                            <div style="display:grid;grid-template-columns:1fr 1fr 1fr 80px;gap:6px;margin-bottom:10px;">
+                                <input type="text" class="form-input" id="pf-name" placeholder="Name (e.g. HTTP)" style="font-size:12px;">
+                                <input type="number" class="form-input" id="pf-port" placeholder="Port (80)" style="font-family:var(--mono);font-size:12px;">
+                                <input type="text" class="form-input" id="pf-ip" placeholder="IP (192.168.1.100)" style="font-family:var(--mono);font-size:12px;">
+                                <button class="btn btn-primary" style="padding:0;font-size:12px;" onclick="addPortForward()">+ Add</button>
+                            </div>
+                            <div id="pf-list" style="display:flex;flex-direction:column;gap:6px;max-height:200px;overflow-y:auto;">
+                                <div style="text-align:center;padding:20px;color:var(--muted);font-size:12px;" id="pf-empty">No port forward rules configured</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ═══════════════════════════════════════════════════════════════
+            PANEL 7: 💬 USSD & SMS GATEWAY
+            ═══════════════════════════════════════════════════════════════ -->
+            <div class="panel" id="panel-ussd">
+                <div class="settings-grid">
+                    <div class="settings-card">
+                        <h3>📨 USSD Terminal</h3>
+                        <p style="font-size:12px;color:var(--muted);margin-bottom:14px;line-height:1.4;">
+                            Tuma USSD codes moja kwa moja kutoka kwenye dashboard.
+                        </p>
+                        <div style="margin-bottom:16px;padding-bottom:14px;border-bottom:1px solid var(--border);">
+                            <label class="form-label">Quick USSD Code</label>
+                            <div style="display:flex;gap:8px;margin-bottom:8px;flex-wrap:wrap;">
+                                <select class="form-select" id="ussd-preset" style="max-width:180px;font-size:12px;" onchange="document.getElementById('ussd-code-input').value = this.value">
+                                    <option value="*149*01#">Airtel: *149*01#</option>
+                                    <option value="*150*01#">Airtel: *150*01#</option>
+                                    <option value="*102*01#">Vodacom: *102*01#</option>
+                                    <option value="*147*01#">Tigo: *147*01#</option>
+                                    <option value="*148*01#">Halotel: *148*01#</option>
+                                    <option value="custom">Custom...</option>
+                                </select>
+                                <input type="text" class="form-input" id="ussd-code-input" value="*149*01#" style="font-family:var(--mono);max-width:160px;">
+                                <button class="btn btn-ghost" style="flex:1;min-width:100px;border-color:var(--cyan);color:var(--cyan);" onclick="runUSSD()">📡 Send USSD</button>
+                            </div>
+                            <div id="ussd-response" style="display:none;background:var(--bg);padding:12px;border-radius:6px;font-size:12px;color:var(--green);border-left:3px solid var(--green);font-family:var(--sans);white-space:pre-line;line-height:1.6;"></div>
+                        </div>
+                    </div>
+
+                    <div class="settings-card">
+                        <h3>📲 SMS Auto-Forward</h3>
+                        <p style="font-size:12px;color:var(--muted);margin-bottom:14px;line-height:1.4;">
+                            Forward SMS zote zinazoingia kwenda namba yako ya mkononi au WhatsApp.
+                        </p>
+                        <div class="toggle-row" style="flex-direction:column;align-items:flex-start;gap:10px;padding:10px 0;border-bottom:none;">
+                            <div style="display:flex;justify-content:space-between;width:100%;align-items:center;">
+                                <div>
+                                    <div class="toggle-label" style="font-size:14px;font-weight:600;">SMS Auto-Forward</div>
+                                    <div class="toggle-sub" style="margin-top:4px;">Forward SMS zote zinazoingia kwenda namba yako ya mkononi</div>
+                                </div>
+                                <div class="toggle" id="sms-forward-toggle" onclick="toggleSMSForward(this)"></div>
+                            </div>
+                            <div id="sms-forward-input" style="display:none;width:100%;margin-top:8px;padding-top:12px;border-top:1px dashed var(--border);">
+                                <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;">
+                                    <div style="flex:1;min-width:200px;">
+                                        <label class="form-label">Target Phone Number</label>
+                                        <input type="text" class="form-input" id="sms-forward-number" placeholder="Mfano: 0712XXXXXX" style="font-family:var(--mono);">
+                                    </div>
+                                    <div style="flex:1;min-width:180px;">
+                                        <label class="form-label">Forward Method</label>
+                                        <select class="form-select" id="sms-forward-method">
+                                            <option value="sms">SMS Text</option>
+                                            <option value="whatsapp">WhatsApp</option>
+                                            <option value="telegram">Telegram Bot</option>
+                                            <option value="both">SMS + WhatsApp</option>
+                                        </select>
+                                    </div>
+                                    <button class="btn btn-ghost" style="border-color:var(--green);color:var(--green);min-width:100px;" onclick="saveSMSForward()">💾 Save</button>
+                                </div>
+                                <div style="margin-top:10px;font-size:11px;color:var(--muted);padding:8px 12px;background:var(--surface);border-radius:4px;border-left:3px solid var(--cyan);">
+                                    💡 <strong>Tip:</strong> SMS zote kutoka Airtel (bando, malipo) zitatumwa moja kwa moja kwenye namba hii.
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="settings-card" style="grid-column:1 / -1;">
+                        <h3>🔔 Alert Rules — Telegram / SMS Notifications</h3>
+                        <p style="font-size:12px;color:var(--muted);margin-bottom:14px;line-height:1.4;">
+                            Sanidi arifa (Alerts) kwa matukio muhimu ya mtandao. Arifa zitatumwa kupitia njia uliyochagua.
+                        </p>
+                        <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;">
+                            <div style="background:var(--surface);border-radius:8px;padding:14px;border:1px solid var(--border);">
+                                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+                                    <span style="font-weight:600;font-size:13px;">📶 Signal Drop</span>
+                                    <div class="toggle on" onclick="toggleEl(this)" style="width:34px;height:18px;"></div>
+                                </div>
+                                <div style="font-size:11px;color:var(--muted);">Arifa ikishuka chini ya -85 dBm</div>
+                                <div style="margin-top:8px;display:flex;gap:6px;flex-wrap:wrap;">
+                                    <span class="badge badge-cyan">Telegram</span>
+                                    <span class="badge badge-green">SMS</span>
+                                </div>
+                            </div>
+                            <div style="background:var(--surface);border-radius:8px;padding:14px;border:1px solid var(--border);">
+                                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+                                    <span style="font-weight:600;font-size:13px;">📊 Data Limit</span>
+                                    <div class="toggle on" onclick="toggleEl(this)" style="width:34px;height:18px;"></div>
+                                </div>
+                                <div style="font-size:11px;color:var(--muted);">Arifa ikifika 80% ya data limit</div>
+                                <div style="margin-top:8px;display:flex;gap:6px;flex-wrap:wrap;">
+                                    <span class="badge badge-cyan">Telegram</span>
+                                    <span class="badge badge-green">SMS</span>
+                                    <span class="badge badge-purple">Email</span>
+                                </div>
+                            </div>
+                            <div style="background:var(--surface);border-radius:8px;padding:14px;border:1px solid var(--border);">
+                                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+                                    <span style="font-weight:600;font-size:13px;">🆕 New Device</span>
+                                    <div class="toggle" onclick="toggleEl(this)" style="width:34px;height:18px;"></div>
+                                </div>
+                                <div style="font-size:11px;color:var(--muted);">Arifa wakati kifaa kipya kinaunganika</div>
+                                <div style="margin-top:8px;display:flex;gap:6px;flex-wrap:wrap;">
+                                    <span class="badge badge-green">SMS</span>
+                                </div>
+                            </div>
+                            <div style="background:var(--surface);border-radius:8px;padding:14px;border:1px solid var(--border);">
+                                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+                                    <span style="font-weight:600;font-size:13px;">🔴 Router Reboot</span>
+                                    <div class="toggle on" onclick="toggleEl(this)" style="width:34px;height:18px;"></div>
+                                </div>
+                                <div style="font-size:11px;color:var(--muted);">Arifa baada ya router kureboot</div>
+                                <div style="margin-top:8px;display:flex;gap:6px;flex-wrap:wrap;">
+                                    <span class="badge badge-cyan">Telegram</span>
+                                    <span class="badge badge-green">SMS</span>
+                                </div>
+                            </div>
+                        </div>
+                        <div style="margin-top:14px;display:flex;gap:8px;flex-wrap:wrap;padding-top:14px;border-top:1px solid var(--border);">
+                            <div style="flex:1;min-width:200px;">
+                                <label class="form-label">Telegram Bot Token</label>
+                                <input class="form-input" placeholder="123456:ABC-DEF..." value="7201234567:AAHdqTcvCH1vGWJxfSeofSAs0K5PALDsaw" style="font-family:var(--mono);font-size:12px;">
+                            </div>
+                            <div style="flex:1;min-width:200px;">
+                                <label class="form-label">Telegram Chat ID</label>
+                                <input class="form-input" placeholder="-1001234567890" value="123456789" style="font-family:var(--mono);font-size:12px;">
+                            </div>
+                            <button class="btn btn-primary" style="align-self:flex-end;min-width:120px;" onclick="testTelegramAlert()">🔔 Test Alert</button>
+                        </div>
+                        <div style="margin-top:12px;padding:10px 14px;background:var(--bg);border-radius:6px;border:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+                            <span style="font-size:12px;color:var(--muted);">📤 Last alert sent: <span style="color:var(--text);font-family:var(--mono);">Today 14:32</span></span>
+                            <span style="font-size:11px;color:var(--green);">✅ Telegram connected · SMS ready</span>
+                        </div>
+                    </div>
+
+                    <div class="settings-card" style="grid-column:1 / -1;">
+                        <h3>💬 SMS Messages</h3>
+                        <div class="sms-list" id="sms-list" style="max-height:300px;overflow-y:auto;">
+                            <div class="sms-item">
+                                <div class="sms-avatar">📱</div>
+                                <div>
+                                    <div class="sms-sender">Airtel Tanzania</div>
+                                    <div class="sms-body">Hongera! Umefanikiwa kununua bando la GB 100 kwa TZS 45,000. Bado: 65.3 GB.</div>
+                                    <div class="sms-meta">Airtel-TZ · Today 08:14</div>
+                                    <div class="spam-alert safe">🛡️ AI Verified Safe</div>
+                                </div>
+                            </div>
+                            <div class="sms-item">
+                                <div class="sms-avatar">⚠️</div>
+                                <div>
+                                    <div class="sms-sender">Airtel Tanzania</div>
+                                    <div class="sms-body">Tahadhari! Bando lako limefikia 75%. Bado GB 25 zinabaki.</div>
+                                    <div class="sms-meta">Airtel-TZ · Yesterday 16:22</div>
+                                    <div class="spam-alert safe">🛡️ AI Verified Safe</div>
+                                </div>
+                            </div>
+                            <div class="sms-item">
+                                <div class="sms-avatar">🚨</div>
+                                <div>
+                                    <div class="sms-sender">+255 7XX-UNKNOWN</div>
+                                    <div class="sms-body">Hongera! Umeshinda TZS 5,000,000. Bonyeza link: bit.ly/airtel-fake</div>
+                                    <div class="sms-meta">Unknown-SMS · Today 11:47</div>
+                                    <div class="spam-alert danger">🚫 AI Flagged: Likely Scam</div>
+                                </div>
+                            </div>
+                        </div>
+                        <div style="margin-top:12px;display:flex;gap:8px;flex-wrap:wrap;">
+                            <button class="btn btn-ghost" style="flex:1;" onclick="clearSMS()">🗑 Clear All</button>
+                            <button class="btn btn-primary" style="flex:1;" onclick="exportSMS()">📥 Export</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ═══════════════════════════════════════════════════════════════
+            PANEL 8: 🧠 AI INTELLIGENCE & AGENTS
+            ═══════════════════════════════════════════════════════════════ -->
+            <div class="panel" id="panel-ai">
+                <div class="ai-card">
+                    <h3>🧠 AI Network Intelligence <span class="ai-badge">BETA</span></h3>
+                    <p style="font-size:12px;color:var(--muted);margin-bottom:16px;line-height:1.4;">
+                        Mfumo wa Akili Bandia (AI) unachambua mtandao wako kwa wakati halisi, unatoa mapendekezo, na unaweza kufanya vitendo kiotomatiki.
+                        AI Agents zinafuatilia signal, data usage, na usalama wa mtandao.
+                    </p>
+
+                    <!-- AI Status -->
+                    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin-bottom:16px;">
+                        <div style="background:var(--surface);border-radius:8px;padding:12px 16px;border:1px solid var(--border);">
+                            <div style="font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:1px;">Agent Status</div>
+                            <div style="display:flex;align-items:center;gap:8px;margin-top:4px;">
+                                <span style="width:8px;height:8px;border-radius:50%;background:var(--green);display:inline-block;"></span>
+                                <span style="font-family:var(--mono);color:var(--green);font-weight:600;">All 4 Agents Active</span>
+                            </div>
+                        </div>
+                        <div style="background:var(--surface);border-radius:8px;padding:12px 16px;border:1px solid var(--border);">
+                            <div style="font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:1px;">Last Analysis</div>
+                            <div style="font-family:var(--mono);font-size:14px;color:var(--text);margin-top:4px;">Just now</div>
+                        </div>
+                        <div style="background:var(--surface);border-radius:8px;padding:12px 16px;border:1px solid var(--border);">
+                            <div style="font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:1px;">Actions Taken</div>
+                            <div style="font-family:var(--mono);font-size:14px;color:var(--cyan);margin-top:4px;">12 today</div>
+                        </div>
+                    </div>
+
+                    <!-- AI Messages / Suggestions -->
+                    <div style="margin-bottom:16px;">
+                        <div class="ai-message">
+                            <span class="ai-label">🧠 Agent: Signal Optimizer</span>
+                            <div class="ai-text">📡 Signal quality imepungua kidogo (RSRP: -82 dBm). Ninapendekeza kubadilisha band kutoka N3 kwenda N1 ili kupata signal nzuri zaidi. Je, unataka nifanye?</div>
+                            <span class="ai-time">14:32 · Today</span>
+                            <div style="margin-top:8px;display:flex;gap:6px;">
+                                <button class="btn btn-success" style="font-size:11px;padding:3px 12px;" onclick="aiExecute('Switch to N1')">✅ Execute</button>
+                                <button class="btn btn-ghost" style="font-size:11px;padding:3px 12px;" onclick="aiDismiss()">Dismiss</button>
+                            </div>
+                        </div>
+                        <div class="ai-message">
+                            <span class="ai-label">🧠 Agent: Data Guardian</span>
+                            <div class="ai-text">📊 Matumizi ya data yamepanda kwa 23% wiki hii. Samsung TV ndiyo inatumia data nyingi (6.2 GB leo). Ninapendekeza kuweka kikomo cha 3 GB kwa kifaa hiki.</div>
+                            <span class="ai-time">13:15 · Today</span>
+                            <div style="margin-top:8px;display:flex;gap:6px;">
+                                <button class="btn btn-success" style="font-size:11px;padding:3px 12px;" onclick="aiExecute('Limit Samsung TV to 3GB')">✅ Apply Limit</button>
+                                <button class="btn btn-ghost" style="font-size:11px;padding:3px 12px;" onclick="aiDismiss()">Dismiss</button>
+                            </div>
+                        </div>
+                        <div class="ai-message">
+                            <span class="ai-label">🧠 Agent: Security Sentinel</span>
+                            <div class="ai-text">🛡️ Kifaa kipya (MAC: DE:AD:BE:EF:00:01) kimejaribu kuunganika mara 3 katika dakika 5. Hii inaweza kuwa shambulio la brute-force. Nimelizuia kiotomatiki.</div>
+                            <span class="ai-time">11:02 · Today</span>
+                            <div style="margin-top:8px;display:flex;gap:6px;">
+                                <button class="btn btn-ghost" style="font-size:11px;padding:3px 12px;" onclick="aiDismiss()">Dismiss</button>
+                            </div>
+                        </div>
+                        <div class="ai-message">
+                            <span class="ai-label">🧠 Agent: Performance Monitor</span>
+                            <div class="ai-text">⚡ Speed test ya mwisho ilionyesha download 45.2 Mbps na upload 12.8 Mbps. Hii ni bora kuliko wastani wa eneo lako (32 Mbps). Mipangilio ya sasa ni bora.</div>
+                            <span class="ai-time">09:45 · Today</span>
+                            <div style="margin-top:8px;display:flex;gap:6px;">
+                                <button class="btn btn-ghost" style="font-size:11px;padding:3px 12px;" onclick="aiDismiss()">Dismiss</button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- AI Input / Command Console -->
+                    <div style="background:var(--surface);border-radius:8px;padding:16px;border:1px solid var(--border);">
+                        <div style="font-size:13px;font-weight:600;color:#fff;margin-bottom:8px;">🤖 AI Command Console</div>
+                        <div class="ai-input-row">
+                            <input type="text" id="ai-command-input" placeholder="Andika amri kwa AI ... (mfano: 'optimize signal', 'block device')" style="flex:1;min-width:200px;">
+                            <button class="btn btn-primary" onclick="sendAICommand()" style="min-width:80px;">📤 Send</button>
+                            <button class="btn btn-ghost" style="border-color:var(--purple);color:var(--purple);min-width:80px;" onclick="clearAIHistory()">🗑 Clear</button>
+                        </div>
+                        <div class="ai-suggestions">
+                            <span class="chip" onclick="setAICommand('optimize signal')">📡 Optimize Signal</span>
+                            <span class="chip" onclick="setAICommand('block device DE:AD:BE:EF:00:01')">🔒 Block Device</span>
+                            <span class="chip" onclick="setAICommand('check data usage')">📊 Check Data</span>
+                            <span class="chip" onclick="setAICommand('reboot router')">🔄 Reboot Router</span>
+                            <span class="chip" onclick="setAICommand('generate report')">📝 Generate Report</span>
+                            <span class="chip" onclick="setAICommand('lock band N78')">📡 Lock Band N78</span>
+                        </div>
+                        <div id="ai-response-area" style="margin-top:12px;padding:12px;background:var(--bg);border-radius:6px;border:1px solid var(--border);font-size:12px;color:var(--text);font-family:var(--mono);display:none;line-height:1.6;">
+                            <span style="color:var(--purple);">🤖 AI:</span> <span id="ai-response-text">Processing your request...</span>
+                        </div>
+                    </div>
+
+                    <!-- AI Automation Alerts -->
+                    <div style="margin-top:16px;">
+                        <h4 style="font-size:13px;font-weight:600;color:#fff;margin-bottom:10px;">⚡ AI Automation Alerts</h4>
+                        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+                            <div style="background:var(--surface);border-radius:6px;padding:10px 14px;border:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;">
+                                <span style="font-size:12px;">📡 Auto Band Switch</span>
+                                <div class="toggle on" onclick="toggleEl(this)" style="width:34px;height:18px;"></div>
+                            </div>
+                            <div style="background:var(--surface);border-radius:6px;padding:10px 14px;border:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;">
+                                <span style="font-size:12px;">🛡️ Auto Block Suspicious</span>
+                                <div class="toggle on" onclick="toggleEl(this)" style="width:34px;height:18px;"></div>
+                            </div>
+                            <div style="background:var(--surface);border-radius:6px;padding:10px 14px;border:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;">
+                                <span style="font-size:12px;">📊 Auto Data Report</span>
+                                <div class="toggle on" onclick="toggleEl(this)" style="width:34px;height:18px;"></div>
+                            </div>
+                            <div style="background:var(--surface);border-radius:6px;padding:10px 14px;border:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;">
+                                <span style="font-size:12px;">🔔 Auto Alert Notify</span>
+                                <div class="toggle on" onclick="toggleEl(this)" style="width:34px;height:18px;"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ═══════════════════════════════════════════════════════════════
+            PANEL 9: 🔌 DEVELOPER API
+            ═══════════════════════════════════════════════════════════════ -->
+            <div class="panel" id="panel-developer">
+                <div class="settings-grid">
+                    <div class="settings-card" style="grid-column:1 / -1;">
+                        <h3>🔌 Developer API &amp; Integrations</h3>
+                        <p style="font-size:12px;color:var(--muted);margin-bottom:14px;line-height:1.4;">
+                            Tengeneza API Key na uunganishe router yako na mifumo ya nje au automation platforms kama n8n, Make, au mifumo yako ya ndani.
+                        </p>
+                        <div style="margin-bottom:16px;padding-bottom:14px;border-bottom:1px solid var(--border);">
+                            <label class="form-label">Secret API Key</label>
+                            <div style="display:flex;gap:8px;margin-bottom:8px;flex-wrap:wrap;">
+                                <input type="password" class="form-input" id="api-key-input" value="nc_live_8f3d91ae2bc046f7a83c" readonly style="font-family:var(--mono);font-size:12px;letter-spacing:1px;background:rgba(0,0,0,0.2);flex:1;min-width:200px;">
+                                <button class="btn btn-ghost" style="border-color:var(--cyan);color:var(--cyan);padding:0 12px;" onclick="toggleApiKeyVisibility()">👁️</button>
+                                <button class="btn btn-ghost" style="border-color:var(--purple);color:var(--purple);min-width:100px;" onclick="generateNewApiKey()">🔄 Regenerate</button>
+                                <button class="btn btn-ghost" style="border-color:var(--green);color:var(--green);min-width:80px;" onclick="copyApiKey()">📋 Copy</button>
+                            </div>
+                            <div id="api-key-status" style="font-size:11px;color:var(--muted);display:none;"></div>
+                        </div>
+
+                        <!-- Webhook -->
+                        <div style="margin-bottom:16px;">
+                            <label class="form-label">Incoming SMS Webhook URL (n8n / HTTP Triggers)</label>
+                            <p style="font-size:11px;color:var(--muted);margin-bottom:6px;line-height:1.4;">Router itatuma data ya SMS mpya inayohitaji ku-forwardiwa kwenda kwenye URL hii kwa njia ya POST request:</p>
+                            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                                <input type="url" class="form-input" id="webhook-url-input" placeholder="https://primary-production.up.railway.app/webhook/..." style="font-family:var(--mono);font-size:12px;flex:1;min-width:250px;">
+                                <button class="btn btn-primary" style="padding:0 16px;font-size:12px;min-width:80px;" onclick="saveWebhookUrl()">💾 Save</button>
+                                <button class="btn btn-ghost" style="border-color:var(--yellow);color:var(--yellow);min-width:80px;" onclick="testWebhook()">🔬 Test</button>
+                            </div>
+                            <div id="webhook-status" style="margin-top:8px;font-size:11px;color:var(--muted);display:block;">
+                                <span id="webhook-live-status" style="color:var(--green);">●</span> 
+                                Webhook: <span id="webhook-health" style="color:var(--green);font-weight:600;">Online</span> · 
+                                Last Ping: <span id="webhook-last-ping" style="color:var(--text);font-family:var(--mono);">14:32:15</span>
+                                <span style="margin-left:12px;font-family:var(--mono);font-size:10px;color:var(--muted);">
+                                    Status: <span id="webhook-status-code" style="color:var(--green);">200 OK</span>
+                                </span>
+                            </div>
+                        </div>
+
+                        <!-- API Request Log -->
+                        <div style="margin-bottom:16px;padding:14px;background:var(--bg);border-radius:8px;border:1px solid var(--border);">
+                            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+                                <h4 style="font-size:12px;color:var(--cyan);font-family:var(--mono);margin:0;">📊 API Request Log (Today)</h4>
+                                <span style="font-size:11px;color:var(--muted);">Total: <span id="api-request-count" style="color:var(--cyan);font-weight:600;">47</span></span>
+                            </div>
+                            <div style="display:flex;flex-direction:column;gap:4px;max-height:120px;overflow-y:auto;font-family:var(--mono);font-size:11px;">
+                                <div style="display:flex;justify-content:space-between;padding:4px 8px;background:var(--surface);border-radius:4px;">
+                                    <span style="color:var(--green);">✓ 200</span>
+                                    <span style="color:var(--cyan);">GET /status</span>
+                                    <span style="color:var(--muted);">14:32:21</span>
+                                </div>
+                                <div style="display:flex;justify-content:space-between;padding:4px 8px;background:var(--surface);border-radius:4px;">
+                                    <span style="color:var(--green);">✓ 200</span>
+                                    <span style="color:var(--cyan);">GET /devices</span>
+                                    <span style="color:var(--muted);">14:28:15</span>
+                                </div>
+                                <div style="display:flex;justify-content:space-between;padding:4px 8px;background:var(--surface);border-radius:4px;">
+                                    <span style="color:var(--yellow);">⚠ 404</span>
+                                    <span style="color:var(--cyan);">POST /sms/forward</span>
+                                    <span style="color:var(--muted);">14:15:03</span>
+                                </div>
+                                <div style="display:flex;justify-content:space-between;padding:4px 8px;background:var(--surface);border-radius:4px;">
+                                    <span style="color:var(--green);">✓ 200</span>
+                                    <span style="color:var(--cyan);">GET /status</span>
+                                    <span style="color:var(--muted);">14:10:47</span>
+                                </div>
+                                <div style="display:flex;justify-content:space-between;padding:4px 8px;background:var(--surface);border-radius:4px;">
+                                    <span style="color:var(--red);">✗ 500</span>
+                                    <span style="color:var(--cyan);">POST /config/save</span>
+                                    <span style="color:var(--muted);">14:05:22</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- API Tester -->
+                        <div style="background:var(--bg);border-radius:8px;padding:14px;border:1px solid var(--border);margin-bottom:14px;">
+                            <h4 style="font-size:12px;color:var(--cyan);font-family:var(--mono);margin:0 0 12px 0;">🧪 Live API Tester</h4>
+                            <div style="display:flex;gap:8px;margin-bottom:10px;flex-wrap:wrap;">
+                                <select id="api-tester-method" class="form-select" style="width:90px;font-family:var(--mono);font-size:12px;">
+                                    <option value="GET">GET</option>
+                                    <option value="POST">POST</option>
+                                </select>
+                                <input type="text" id="api-tester-url" class="form-input" value="/api/router/status" style="flex:1;min-width:200px;font-family:var(--mono);font-size:12px;" placeholder="/api/router/status">
+                                <button class="btn btn-primary" style="padding:0 16px;font-size:12px;" onclick="runApiTest()">▶ Send</button>
+                            </div>
+                            <div id="api-tester-body-wrap" style="display:none;margin-bottom:10px;">
+                                <label class="form-label" style="font-size:11px;">Request Body (JSON)</label>
+                                <textarea id="api-tester-body" class="form-input" rows="3" style="font-family:var(--mono);font-size:11px;resize:vertical;" placeholder='{"phone": "0712345678", "msg": "Test"}'></textarea>
+                            </div>
+                            <!-- Quick endpoint buttons -->
+                            <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px;">
+                                <button class="btn btn-ghost" style="font-size:10px;padding:3px 8px;" onclick="setApiTest('GET','/api/router/status')">status</button>
+                                <button class="btn btn-ghost" style="font-size:10px;padding:3px 8px;" onclick="setApiTest('GET','/api/router/signal')">signal</button>
+                                <button class="btn btn-ghost" style="font-size:10px;padding:3px 8px;" onclick="setApiTest('GET','/api/router/devices')">devices</button>
+                                <button class="btn btn-ghost" style="font-size:10px;padding:3px 8px;" onclick="setApiTest('GET','/api/router/sms')">sms inbox</button>
+                                <button class="btn btn-ghost" style="font-size:10px;padding:3px 8px;" onclick="setApiTest('GET','/api/router/bands')">bands</button>
+                                <button class="btn btn-ghost" style="font-size:10px;padding:3px 8px;" onclick="setApiTest('GET','/api/vouchers')">vouchers</button>
+                                <button class="btn btn-ghost" style="font-size:10px;padding:3px 8px;" onclick="setApiTest('POST','/api/router/reboot','{}')">reboot</button>
+                            </div>
+                            <!-- Response -->
+                            <div id="api-tester-response" style="display:none;">
+                                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+                                    <span style="font-size:11px;color:var(--muted);">Response</span>
+                                    <div style="display:flex;gap:8px;align-items:center;">
+                                        <span id="api-tester-status" style="font-family:var(--mono);font-size:11px;font-weight:600;"></span>
+                                        <span id="api-tester-time" style="font-size:10px;color:var(--muted);"></span>
+                                        <button class="btn btn-ghost" style="font-size:10px;padding:2px 8px;" onclick="copyApiResponse()">📋 Copy</button>
+                                    </div>
+                                </div>
+                                <pre id="api-tester-output" style="margin:0;padding:10px;background:rgba(0,0,0,0.4);border-radius:6px;border-left:3px solid var(--cyan);font-family:var(--mono);font-size:11px;color:var(--text);overflow-x:auto;max-height:300px;overflow-y:auto;white-space:pre-wrap;word-break:break-all;"></pre>
+                            </div>
+                        </div>
+
+                        <!-- API Docs -->
+                        <div style="background:var(--bg);border-radius:8px;padding:14px;border:1px solid var(--border);">
+                            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;flex-wrap:wrap;gap:8px;">
+                                <h4 style="font-size:12px;color:var(--cyan);font-family:var(--mono);margin:0;">📖 Quick API Documentation</h4>
+                                <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                                    <button class="btn btn-ghost" style="font-size:10px;padding:4px 10px;" onclick="showApiDocs('status')">GET /status</button>
+                                    <button class="btn btn-ghost" style="font-size:10px;padding:4px 10px;" onclick="showApiDocs('signal')">GET /signal</button>
+                                    <button class="btn btn-ghost" style="font-size:10px;padding:4px 10px;" onclick="showApiDocs('devices')">GET /devices</button>
+                                    <button class="btn btn-ghost" style="font-size:10px;padding:4px 10px;" onclick="showApiDocs('sms')">POST /sms</button>
+                                </div>
+                            </div>
+                            <div id="api-docs-content" style="font-family:var(--mono);font-size:11px;color:var(--text);overflow-x:auto;background:rgba(0,0,0,0.3);padding:10px;border-radius:4px;border-left:3px solid var(--purple);line-height:1.6;">
+                                <pre style="margin:0;white-space:pre-wrap;word-break:break-all;"># Fetch live router signal statistics
+curl -X GET "http://192.168.1.1/api/v1/status" \
+  -H "Authorization: Bearer nc_live_8f3d91ae2bc046f7a83c" \
+  -H "Content-Type: application/json"
+
+# Response:
+{
+  "rsrp": -74,
+  "sinr": 18.5,
+  "rsrq": -11,
+  "cell_id": "241",
+  "band": "n3",
+  "mode": "5G_NSA",
+  "uptime": "3h 24m"
+}</pre>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ═══════════════════════════════════════════════════════════════
+            PANEL 10: ⚙️ ROUTER SETTINGS
+            ═══════════════════════════════════════════════════════════════ -->
+            <div class="panel" id="panel-settings">
+                <div class="settings-grid">
+                    <div class="settings-card">
+                        <h3>🌐 Router Info</h3>
+                        <div style="display:flex;flex-direction:column;gap:8px;font-size:13px">
+                            <div style="display:flex;justify-content:space-between;"><span style="color:var(--muted)">Model</span><span style="font-family:var(--mono)">ZLT X25</span></div>
+                            <div style="display:flex;justify-content:space-between;"><span style="color:var(--muted)">Firmware</span><span style="font-family:var(--mono)">v2.3.1.4</span></div>
+                            <div style="display:flex;justify-content:space-between;"><span style="color:var(--muted)">MAC Address</span><span style="font-family:var(--mono)">FC:3F:FC:BD:29:27</span></div>
+                            <div style="display:flex;justify-content:space-between;"><span style="color:var(--muted)">IMEI</span><span style="font-family:var(--mono)">86142006323...</span></div>
+                            <div style="display:flex;justify-content:space-between;"><span style="color:var(--muted)">Local IP</span><span style="font-family:var(--mono)">192.168.1.1</span></div>
+                            <div style="display:flex;justify-content:space-between;"><span style="color:var(--muted)">Serial</span><span style="font-family:var(--mono)">X25A861420...</span></div>
+                        </div>
+                        <div style="margin-top:16px;display:flex;gap:8px;flex-wrap:wrap;">
+                            <button class="btn btn-ghost" style="flex:1;" onclick="checkFirmware()">🔍 Check Update</button>
+                            <button class="btn btn-danger" style="flex:1;" onclick="factoryReset()">⚠️ Factory Reset</button>
+                        </div>
+                    </div>
+
+                    <!-- CPU & RAM Status -->
+                    <div class="settings-card">
+                        <h3>⚙️ System Resources</h3>
+                        <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;">
+                            <div style="background:var(--surface);border-radius:8px;padding:14px;border:1px solid var(--border);">
+                                <div style="display:flex;justify-content:space-between;align-items:center;">
+                                    <span style="font-size:12px;color:var(--muted);">🧠 CPU Usage</span>
+                                    <span style="font-family:var(--mono);font-size:14px;font-weight:700;color:var(--cyan);" id="cpu-percent">23%</span>
+                                </div>
+                                <div class="progress-bar" style="height:6px;margin-top:6px;">
+                                    <div class="progress-fill" style="width:23%;background:var(--cyan);" id="cpu-progress"></div>
+                                </div>
+                                <div style="font-size:10px;color:var(--muted);margin-top:4px;font-family:var(--mono);">
+                                    Temp: <span id="cpu-temp" style="color:var(--yellow);">42°C</span>
+                                </div>
+                            </div>
+                            <div style="background:var(--surface);border-radius:8px;padding:14px;border:1px solid var(--border);">
+                                <div style="display:flex;justify-content:space-between;align-items:center;">
+                                    <span style="font-size:12px;color:var(--muted);">💾 RAM Usage</span>
+                                    <span style="font-family:var(--mono);font-size:14px;font-weight:700;color:var(--green);" id="ram-percent">45%</span>
+                                </div>
+                                <div class="progress-bar" style="height:6px;margin-top:6px;">
+                                    <div class="progress-fill" style="width:45%;background:var(--green);" id="ram-progress"></div>
+                                </div>
+                                <div style="font-size:10px;color:var(--muted);margin-top:4px;font-family:var(--mono);">
+                                    <span id="ram-used">128</span> / <span id="ram-total">256</span> MB
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="settings-card">
+                        <h3>⏰ Scheduled Tasks</h3>
+                        <div class="toggle-row">
+                            <div><div class="toggle-label">Auto Reboot at 02:00</div></div>
+                            <div class="toggle on" onclick="toggleEl(this)"></div>
+                        </div>
+                        <div class="toggle-row">
+                            <div><div class="toggle-label">Daily Signal Log (every 5 min)</div></div>
+                            <div class="toggle on" onclick="toggleEl(this)"></div>
+                        </div>
+                        <div class="toggle-row">
+                            <div><div class="toggle-label">Weekly Report via SMS</div></div>
+                            <div class="toggle" onclick="toggleEl(this)"></div>
+                        </div>
+                        <div class="toggle-row">
+                            <div><div class="toggle-label">Nightly Data Backup to Cloud</div></div>
+                            <div class="toggle" onclick="toggleEl(this)"></div>
+                        </div>
+                        <div style="margin-top:14px;padding:12px;background:var(--surface);border-radius:6px;border:1px solid var(--border);">
+                            <label class="form-label" style="margin-bottom:8px;">Auto-Reboot Time</label>
+                            <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;">
+                                <input type="time" class="form-input" id="auto-reboot-time" value="02:00" style="max-width:120px;font-family:var(--mono);">
+                                <span style="font-size:12px;color:var(--muted);">Router itareboot kiotomatiki kila siku saa hii</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Multi-User Access -->
+                    <div class="settings-card" style="grid-column:1 / -1;">
+                        <h3>👥 Multi-User Access Control</h3>
+                        <p style="font-size:12px;color:var(--muted);margin-bottom:14px;line-height:1.4;">
+                            Dhibiti ni nani anayeweza kufikia dashboard hii. Wateja (Viewers) wanaweza kuona tu, wasiweze kubadilisha mipangilio.
+                        </p>
+                        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:14px;">
+                            <div style="background:var(--surface);border-radius:8px;padding:14px;border:1px solid var(--border);">
+                                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+                                    <span style="font-weight:600;font-size:13px;">🧑‍💼 Admin</span>
+                                    <span class="role-badge admin">Admin</span>
+                                </div>
+                                <div style="font-size:12px;color:var(--muted);">Mipangilio yote inapatikana · Full control</div>
+                                <div style="margin-top:8px;display:flex;gap:6px;flex-wrap:wrap;">
+                                    <span class="badge badge-cyan">Read</span>
+                                    <span class="badge badge-green">Write</span>
+                                    <span class="badge badge-purple">Delete</span>
+                                </div>
+                            </div>
+                            <div style="background:var(--surface);border-radius:8px;padding:14px;border:1px solid var(--border);">
+                                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+                                    <span style="font-weight:600;font-size:13px;">👀 Viewer</span>
+                                    <span class="role-badge viewer">Viewer</span>
+                                </div>
+                                <div style="font-size:12px;color:var(--muted);">Tazama tu · Hakuna uwezo wa kubadilisha</div>
+                                <div style="margin-top:8px;display:flex;gap:6px;flex-wrap:wrap;">
+                                    <span class="badge badge-cyan">Read</span>
+                                </div>
+                            </div>
+                        </div>
+                        <div style="margin-top:14px;padding-top:14px;border-top:1px solid var(--border);">
+                            <div style="display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end;">
+                                <div style="flex:1;min-width:200px;">
+                                    <label class="form-label">Add User</label>
+                                    <input class="form-input" placeholder="Username" value="tech_support">
+                                </div>
+                                <div style="flex:1;min-width:180px;">
+                                    <label class="form-label">Role</label>
+                                    <select class="form-select">
+                                        <option value="viewer">Viewer</option>
+                                        <option value="admin">Admin</option>
+                                    </select>
+                                </div>
+                                <button class="btn btn-primary" style="min-width:100px;" onclick="addUser()">➕ Add User</button>
+                            </div>
+                            <div style="margin-top:12px;display:flex;flex-direction:column;gap:6px;">
+                                <div style="display:flex;justify-content:space-between;align-items:center;padding:8px 12px;background:var(--bg);border-radius:6px;border:1px solid var(--border);">
+                                    <span style="font-size:13px;">admin <span class="role-badge admin" style="margin-left:8px;">Admin</span></span>
+                                    <button class="icon-btn danger" onclick="removeUser('admin')" style="width:24px;height:24px;font-size:11px;">✕</button>
+                                </div>
+                                <div style="display:flex;justify-content:space-between;align-items:center;padding:8px 12px;background:var(--bg);border-radius:6px;border:1px solid var(--border);">
+                                    <span style="font-size:13px;">tech_support <span class="role-badge viewer" style="margin-left:8px;">Viewer</span></span>
+                                    <button class="icon-btn danger" onclick="removeUser('tech_support')" style="width:24px;height:24px;font-size:11px;">✕</button>
+                                </div>
+                                <div style="display:flex;justify-content:space-between;align-items:center;padding:8px 12px;background:var(--bg);border-radius:6px;border:1px solid var(--border);">
+                                    <span style="font-size:13px;">network_team <span class="role-badge viewer" style="margin-left:8px;">Viewer</span></span>
+                                    <button class="icon-btn danger" onclick="removeUser('network_team')" style="width:24px;height:24px;font-size:11px;">✕</button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                </div>
+            </div>
+
+            <!-- ═══════════════════════════════════════════════════════════════
+            PANEL 11: 🎫 HOTSPOT & VOUCHER ENGINE
+            ═══════════════════════════════════════════════════════════════ -->
+            <div class="panel" id="panel-hotspot">
+                
+                <!-- TOP ROW: Sales & Revenue Analytics -->
+                <div class="stat-grid" style="margin-bottom:24px;">
+                    <!-- Today's Revenue -->
+                    <div class="stat-card" style="--accent:var(--green)">
+                        <div class="stat-icon">💰</div>
+                        <div class="stat-label">Today's Revenue</div>
+                        <div class="stat-value" id="today-revenue">TSh 12,500</div>
+                        <div class="stat-change" style="color:var(--green);">⬆ +18% vs yesterday</div>
+                    </div>
+                    <!-- Weekly Sales -->
+                    <div class="stat-card" style="--accent:var(--cyan)">
+                        <div class="stat-icon">📈</div>
+                        <div class="stat-label">Weekly Sales</div>
+                        <div class="stat-value" id="weekly-sales">TSh 85,000</div>
+                        <div class="stat-change" style="color:var(--cyan);">📊 23 vouchers sold this week</div>
+                    </div>
+                    <!-- Active Vouchers -->
+                    <div class="stat-card" style="--accent:var(--yellow)">
+                        <div class="stat-icon">🟢</div>
+                        <div class="stat-label">Active Vouchers</div>
+                        <div class="stat-value" id="active-vouchers">14</div>
+                        <div class="stat-change" style="color:var(--yellow);">● <span id="online-devices-count">12</span> devices online</div>
+                    </div>
+                    <!-- Total Revenue (All Time) -->
+                    <div class="stat-card" style="--accent:var(--purple)">
+                        <div class="stat-icon">🏦</div>
+                        <div class="stat-label">Total Revenue</div>
+                        <div class="stat-value" id="total-revenue">TSh 342,500</div>
+                        <div class="stat-change" style="color:var(--muted);">📅 Since Jun 1, 2026</div>
+                    </div>
+                </div>
+
+                <!-- VOUCHER GENERATOR ENGINE -->
+                <div class="settings-card" style="margin-bottom:24px;border-left: 4px solid var(--cyan);">
+                    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;margin-bottom:16px;">
+                        <h3 style="margin:0;">🎫 Voucher Generator Engine</h3>
+                        <span style="font-size:11px;color:var(--muted);font-family:var(--mono);">Bulk generate &amp; print vouchers</span>
+                    </div>
+                    
+                    <div style="display:grid;grid-template-columns:1fr 1fr auto;gap:16px;align-items:end;">
+                        <!-- Package Plan Dropdown -->
+                        <div>
+                            <label class="form-label">📦 Package Plan</label>
+                            <select class="form-select" id="voucher-package" style="font-family:var(--mono);">
+                                <option value="500_24h">TSh 500 - 24 Hours</option>
+                                <option value="1000_3d">TSh 1,000 - 3 Days</option>
+                                <option value="2000_7d">TSh 2,000 - 7 Days</option>
+                                <option value="5000_30d">TSh 5,000 - 30 Days (Unlimited)</option>
+                                <option value="10000_60d">TSh 10,000 - 60 Days (Unlimited)</option>
+                                <option value="custom">Custom Plan...</option>
+                            </select>
+                        </div>
+                        
+                        <!-- Quantity -->
+                        <div>
+                            <label class="form-label">🔢 Quantity to Generate</label>
+                            <div style="display:flex;gap:8px;align-items:center;">
+                                <input type="number" class="form-input" id="voucher-quantity" value="10" min="1" max="100" style="max-width:120px;font-family:var(--mono);text-align:center;">
+                                <span style="font-size:12px;color:var(--muted);">vouchers (max 100)</span>
+                            </div>
+                        </div>
+                        
+                        <!-- Generate Button -->
+                        <div>
+                            <button class="btn btn-primary" onclick="generateVouchers()" style="padding:10px 24px;font-size:14px;font-weight:600;background:linear-gradient(135deg,var(--cyan),#0099cc);border:none;min-width:200px;">
+                                ⚡ Generate &amp; Print Vouchers
+                            </button>
+                        </div>
+                    </div>
+                    
+                    <!-- Quick Stats -->
+                    <div style="margin-top:14px;padding:10px 14px;background:var(--surface);border-radius:6px;border:1px solid var(--border);display:flex;gap:24px;flex-wrap:wrap;font-size:12px;">
+                        <span style="color:var(--muted);">📊 Vouchers in system: <strong id="total-vouchers-count" style="color:var(--text);">247</strong></span>
+                        <span style="color:var(--muted);">✅ Used today: <strong id="used-today-count" style="color:var(--green);">23</strong></span>
+                        <span style="color:var(--muted);">⏳ Expiring soon: <strong id="expiring-soon-count" style="color:var(--yellow);">5</strong></span>
+                        <span style="color:var(--muted);">💰 Average revenue/day: <strong style="color:var(--cyan);">TSh 8,500</strong></span>
+                    </div>
+                    
+                    <!-- Custom Plan (hidden by default) -->
+                    <div id="custom-plan-container" style="display:none;margin-top:14px;padding-top:14px;border-top:1px dashed var(--border);">
+                        <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px;">
+                            <div>
+                                <label class="form-label">Price (TSh)</label>
+                                <input type="number" class="form-input" id="custom-price" placeholder="e.g. 750" style="font-family:var(--mono);">
+                            </div>
+                            <div>
+                                <label class="form-label">Duration (Days)</label>
+                                <input type="number" class="form-input" id="custom-duration" placeholder="e.g. 2" style="font-family:var(--mono);">
+                            </div>
+                            <div>
+                                <label class="form-label">Plan Name</label>
+                                <input type="text" class="form-input" id="custom-plan-name" placeholder="e.g. Premium 2-Day" style="font-family:var(--mono);">
+                            </div>
+                        </div>
+                        <button class="btn btn-ghost" style="border-color:var(--purple);color:var(--purple);margin-top:8px;" onclick="useCustomPlan()">✅ Use Custom Plan</button>
+                    </div>
+                </div>
+
+                <!-- LIVE ACTIVE HOTSPOT SESSIONS -->
+                <div class="settings-card" style="margin-bottom:24px;border-left: 4px solid var(--green);">
+                    <div class="section-header" style="margin-bottom:16px;">
+                        <h3 style="margin:0;">🟢 Live Active Hotspot Sessions</h3>
+                        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                            <span style="font-size:12px;color:var(--muted);">🔄 Auto-refresh: <span id="session-refresh-countdown" style="color:var(--cyan);font-family:var(--mono);">30s</span></span>
+                            <button class="btn btn-ghost" onclick="refreshSessions()" style="font-size:12px;padding:4px 12px;">🔄 Refresh</button>
+                            <button class="btn btn-danger" onclick="terminateAllSessions()" style="font-size:12px;padding:4px 12px;">⛔ Terminate All</button>
+                        </div>
+                    </div>
+                    
+                    <div class="table-wrap">
+                        <div class="search-bar">
+                            <input class="search-input" placeholder="🔍 Search device or MAC..." id="session-search" oninput="filterSessions()">
+                            <span style="font-size:12px;color:var(--muted);">Showing <span id="session-count-display">12</span> active sessions</span>
+                        </div>
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>Device / MAC Address</th>
+                                    <th>Active Plan</th>
+                                    <th>Time Remaining</th>
+                                    <th>Session Start</th>
+                                    <th>Data Used</th>
+                                    <th>Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody id="sessions-tbody">
+                                <!-- Rendered by JavaScript -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- VOUCHER INVENTORY MANAGEMENT -->
+                <div class="settings-card" style="border-left: 4px solid var(--yellow);">
+                    <div class="section-header" style="margin-bottom:16px;">
+                        <h3 style="margin:0;">📋 Voucher Inventory Management</h3>
+                        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+                            <button class="btn btn-ghost" onclick="exportVouchers()" style="font-size:12px;padding:4px 12px;">📥 Export CSV</button>
+                            <button class="btn btn-ghost" onclick="refreshVouchers()" style="font-size:12px;padding:4px 12px;">🔄 Refresh</button>
+                            <div style="display:flex;gap:4px;align-items:center;">
+                                <span class="badge badge-cyan" style="cursor:pointer;" onclick="filterVouchers('all')">All</span>
+                                <span class="badge badge-green" style="cursor:pointer;" onclick="filterVouchers('active')">Active</span>
+                                <span class="badge badge-cyan" style="cursor:pointer;background:#64748b20;color:var(--muted);" onclick="filterVouchers('unused')">Unused</span>
+                                <span class="badge badge-red" style="cursor:pointer;" onclick="filterVouchers('expired')">Expired</span>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="table-wrap">
+                        <div class="search-bar">
+                            <input class="search-input" placeholder="🔍 Search voucher code..." id="voucher-search" oninput="filterVouchers()">
+                            <span style="font-size:12px;color:var(--muted);">Total: <span id="voucher-total-count">247</span> vouchers</span>
+                        </div>
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>Voucher Code</th>
+                                    <th>Value / Plan</th>
+                                    <th>Created</th>
+                                    <th>Expires</th>
+                                    <th>Status</th>
+                                    <th>Used By</th>
+                                    <th>Actions</th>
+                                </tr>
+                            </thead>
+                            <tbody id="vouchers-tbody">
+                                <!-- Rendered by JavaScript -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+            </div>
+
+        </div><!-- /content -->
+    </main>
+
+    <!-- ── LOGIN SHIELD MODAL ── -->
+    <div class="modal-overlay" id="login-shield" style="display: flex; background: rgba(8, 12, 24, 0.95); backdrop-filter: blur(10px); z-index: 500; position: fixed; inset: 0; align-items: center; justify-content: center;">
+        <div class="modal" style="border: 1px solid var(--border); box-shadow: 0 0 30px rgba(0, 212, 255, 0.2); max-width: 400px; text-align: center; background: var(--card);">
+            <div style="font-size: 40px; margin-bottom: 12px;">🛡️</div>
+            <div class="modal-title" style="font-size: 18px; font-weight: 700; color: #fff; margin-bottom: 8px;">NetControl Gate Security</div>
+            <p style="font-size: 12px; color: var(--muted); margin-bottom: 20px; line-height: 1.5;">
+                Authorized login required. Please enter the physical router admin password to link telemetry interfaces.
+            </p>
+            <div class="form-group" style="text-align: left; margin-bottom: 16px;">
+                <label class="form-label">Router Password</label>
+                <input class="form-input" type="password" id="router-gate-password" placeholder="Enter admin password..." style="font-family: var(--mono); text-align: center; font-size: 14px; letter-spacing: 2px;">
+            </div>
+            <div id="login-error" style="color: var(--red); font-size: 12px; margin-top: -8px; margin-bottom: 14px; display: none;"></div>
+            <button class="btn btn-primary" id="btn-gate-login" onclick="submitGateLogin()" style="width: 100%; padding: 10px; font-weight: 600; font-size: 13px;">
+                ⚡ Unlock Interfaces
+            </button>
+        </div>
+    </div>
+
+    <!-- ── MODAL ── -->
+    <div class="modal-overlay" id="modal">
+        <div class="modal">
+            <div class="modal-title" id="modal-title">Confirm Action</div>
+            <div id="modal-body" style="font-size:13px;color:var(--muted);line-height:1.6;"></div>
+            <div class="modal-actions">
+                <button class="btn btn-ghost" onclick="closeModal()">Cancel</button>
+                <button class="btn btn-danger" id="modal-confirm" onclick="closeModal()">Confirm</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ── TOAST ── -->
+    <div class="toast-container" id="toasts"></div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js">
+    </script>
+    <script src="js/app.js"></script>
+</body>
+</html>

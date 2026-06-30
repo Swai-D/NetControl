@@ -1,0 +1,114 @@
+<!--
+ * @,@Author: ,: your name
+ * @,@Date: ,: 2020-12-15 13:56:49
+ * @,@LastEditTime: ,: 2021-08-12 18:32:42
+ * @,@LastEditors: ,: Please set LastEditors
+ * @,@Description: ,: In User Settings Edit
+ * @,@FilePath: ,: \war\index.html
+ -->
+<!DOCTYPE html>
+<html>
+
+<head>
+    <meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
+    <meta http-equiv="Pragma" content="no-cache">
+    <meta http-equiv="Cache-Control" content="no-cache">
+    <meta http-equiv="Expires" content="0">
+    <meta http-equiv="X-UA-Compatible" content="IE=edge">
+    <title>Router</title>
+    <script>
+        if (navigator.userAgent.indexOf('Trident') > -1) {
+            alert("IE内核浏览器可能会导致页面显示不正常，请使用除IE浏览器以外的浏览器或者不要使用兼容模式")
+        }
+    </script>
+    <link rel="stylesheet" href="css/element.css?t=018fba09-b51b-4cdf-9560-26ca7c977d9f">
+    <link rel="stylesheet" href="css/home.css">
+    <script type="text/javascript" src="js/json2.js?t=018fba09-b51b-4cdf-9560-26ca7c977d9f"></script>
+    <script type="text/javascript" src="js/vue.js?t=018fba09-b51b-4cdf-9560-26ca7c977d9f"></script>
+    <script type="text/javascript" src="js/md5.js?t=018fba09-b51b-4cdf-9560-26ca7c977d9f"></script>
+    <script type="text/javascript" src="js/jquery-1.7.2.js?t=018fba09-b51b-4cdf-9560-26ca7c977d9f"></script>
+    <script type="text/javascript" src="js/jquery.form.js?t=018fba09-b51b-4cdf-9560-26ca7c977d9f"></script>
+    <script type="text/javascript" src="js/jquery.validate.js?t=018fba09-b51b-4cdf-9560-26ca7c977d9f"></script>
+    <script type="text/javascript" src="js/jquery.accordion.js?t=018fba09-b51b-4cdf-9560-26ca7c977d9f"></script>
+    <script type="text/javascript" src="js/jquery.qrcode.min.js"></script>
+    <script type="text/javascript" src="js/underscore-min.js?t=018fba09-b51b-4cdf-9560-26ca7c977d9f"></script>
+    <script type="text/javascript" src="js/language.js?t=018fba09-b51b-4cdf-9560-26ca7c977d9f"></script>
+    <script type="text/javascript" src="js/language/cn.js?t=018fba09-b51b-4cdf-9560-26ca7c977d9f"></script>
+    <script type="text/javascript" src="js/helper.js?t=018fba09-b51b-4cdf-9560-26ca7c977d9f"></script>
+    <script type="text/javascript" src="js/base64.min.js?t=018fba09-b51b-4cdf-9560-26ca7c977d9f"></script>
+    <script type="text/javascript" src="js/fy-alert.js?t=018fba09-b51b-4cdf-9560-26ca7c977d9f"></script>
+    <script type="text/javascript" src="js/main.js?t=018fba09-b51b-4cdf-9560-26ca7c977d9f"></script>
+    <script type="text/javascript" src="js/index.js?t=018fba09-b51b-4cdf-9560-26ca7c977d9f"></script>
+    <script type="text/javascript" src="js/element.js?t=018fba09-b51b-4cdf-9560-26ca7c977d9f"></script>
+    <style>
+        .first-change-pwd {
+          width: 500px;
+          margin: 0 auto;
+          margin-top: 50px;
+          .el-form-item_content_button {
+            text-align: center;
+          }
+    
+          .el-input {
+            width: 100%;
+          }
+    
+          .el-input__icon {
+            cursor: pointer;
+          }
+    
+          .clearfix {
+            font-size: 16px;
+          }
+        }
+      </style>
+</head>
+
+<body>
+    <a id="top" style="display:none;">TOP</a>
+    <div id="container" style="display:none;">
+        <div id="sim_error"></div>
+        <div id="step" v-if="!showChangePwd"></div>
+        <el-card class="first-change-pwd" v-if="showChangePwd" shadow="always">
+          <div slot="header" class="clearfix">
+            <span>{{TAB.sys.changePasswd}}</span>
+          </div>
+          <el-alert :title="passwordTips" type="warning" :closable="false" show-icon></el-alert>
+          <el-form label-position="top" :model="ruleForm" :rules="rules" ref="ruleForm" :validate-on-rule-change="false">
+            <el-form-item :label="DOC.sys.oldPasswd" prop="oldPasswd">
+              <td>
+                <el-input data-test-id="97f0d12a-9c09-482d-afbc-964db30b1490" v-model.trim="ruleForm.oldPasswd" autocomplete="off" maxlength="65" :type="!showPwd_1?'password':''">
+                </el-input>
+                <span :class="showPwd_1 ? 'el-icon-view' : 'icon-display-close'" class="icon-eyes" @click="showPwd_1=!showPwd_1">
+                </span>
+              </td>
+            </el-form-item>
+            <el-form-item :label="DOC.sys.newPasswd" prop="pass">
+              <td>
+                <el-input data-test-id="cdff7e4b-989c-4259-943d-8e2cf1e8aea8" v-model.trim="ruleForm.pass" autocomplete="off" maxlength="65" :type="!showPwd_2?'password':''">
+                </el-input>
+                <span :class="showPwd_2 ? 'el-icon-view' : 'icon-display-close'" class="icon-eyes" @click="showPwd_2=!showPwd_2">
+                </span>
+              </td>
+            </el-form-item>
+            <el-form-item :label="DOC.sys.duplicateNewPasswd" prop="checkPass">
+              <td>
+                <el-input data-test-id="1d8c41f1-74fb-4c86-8201-6fabb9327c0a" v-model.trim="ruleForm.checkPass" autocomplete="off" maxlength="65" :type="!showPwd_3?'password':''">
+                </el-input>
+                <span :class="showPwd_3 ? 'el-icon-view' : 'icon-display-close'" class="icon-eyes" @click="showPwd_3=!showPwd_3">
+                </span>
+              </td>
+            </el-form-item>
+            <el-form-item class="el-form-item_content_button">
+              <el-button data-test-id="07bbf30d-2eee-46d1-b012-7555568b7eb1" @click="backToLogin"> {{DOC.btn.updatePinCancel}} </el-button>
+              <el-button data-test-id="14af8e34-df95-4216-97d5-985ced5a06b7" @click="skip" v-if="Page.aeraId!='UK0603'"> {{DOC.lbl.skip}} </el-button>
+              <el-button data-test-id="12c7f042-db3d-4172-aa9b-72394622d2d6" type="primary" @click="submitForm(ruleForm.oldPasswd, ruleForm.checkPass)">
+                {{DOC.btn.savePinOk}}
+              </el-button>
+            </el-form-item>
+          </el-form>
+        </el-card>
+    </div>
+</body>
+
+</html>

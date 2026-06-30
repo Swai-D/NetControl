@@ -1,0 +1,9 @@
+Line 447: <label class="form-label">Password</label>
+Line 449: <input class="form-input" type="password" id="wifi-password-2g" value="CA03485D" style="flex:1;font-family:var(--mono);">
+Line 450: <button class="password-toggle-btn" onclick="toggleWifiPassword('2g')">👁️</button>
+Line 483: <label class="form-label">Password</label>
+Line 485: <input class="form-input" type="password" id="wifi-password-5g" value="CA03485D" style="flex:1;font-family:var(--mono);">
+Line 486: <button class="password-toggle-btn" onclick="toggleWifiPassword('5g')">👁️</button>
+Line 552: <label class="form-label">Admin Password</label>
+Line 553: <input class="form-input" type="password" placeholder="Change admin password...">
+Line 1086: <input type="password" class="form-input" id="api-key-input" value="nc_live_8f3d91ae2bc046f7a83c" readonly style="font-family:var(--mono);font-size:12px;letter-spacing:1px;background:rgba(0,0,0,0.2);flex:1;min-width:200px;">
