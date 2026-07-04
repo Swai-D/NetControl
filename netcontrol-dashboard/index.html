@@ -52,6 +52,7 @@
         <div class="sidebar-footer">
             <div class="ip-display">192.168.1.1</div>
             <div style="margin-top:2px">Gateway</div>
+            <div id="session-countdown" style="margin-top:8px;font-size:11px;color:var(--muted)"></div>
         </div>
     </nav>
 
@@ -69,6 +70,7 @@
                 <div id="live-weather"><span>☀️</span><span class="weather-temp" style="color:var(--cyan);font-weight:600">--°C</span></div>
                 <button class="btn btn-ghost" onclick="doReboot()">🔄 Reboot</button>
                 <button class="btn btn-primary" onclick="doSpeedtest()">⚡ Speed Test</button>
+                <button class="btn btn-ghost" onclick="confirmLogout()" title="Toka kwenye dashboard" style="color:var(--red)">🚪 Logout</button>
             </div>
         </div>
 
@@ -111,8 +113,8 @@
                 <div class="stat-grid" style="margin-bottom:24px;">
                     <div class="stat-card" style="--accent:var(--purple)">
                         <div class="stat-icon">📱</div>
-                        <div class="stat-label">📱 SIM Balance</div>
-                        <div class="stat-value" id="sim-balance">24.5 <span class="stat-unit">GB</span></div>
+                        <div class="stat-label">📱 Quota Remaining (Monthly)</div>
+                        <div class="stat-value" id="sim-balance">— <span class="stat-unit">GB</span></div>
                         <div class="stat-change" style="color:var(--muted);">
                             <span id="sim-operator" style="color:var(--cyan);">Airtel</span> · 
                             <span id="sim-status" style="color:var(--green);">● Home</span>
@@ -120,9 +122,9 @@
                     </div>
                     <div class="stat-card" style="--accent:var(--yellow)">
                         <div class="stat-icon">⏳</div>
-                        <div class="stat-label">📅 Data Expiry</div>
-                        <div class="stat-value" id="data-expiry">5 <span class="stat-unit">Days</span></div>
-                        <div class="stat-change" style="color:var(--yellow);">⚠️ Ends: <span id="expiry-date">2026-06-27</span></div>
+                        <div class="stat-label">📅 Billing Cycle</div>
+                        <div class="stat-value" id="data-expiry">— <span class="stat-unit"></span></div>
+                        <div class="stat-change" style="color:var(--yellow);">Resets: <span id="expiry-date">—</span></div>
                     </div>
                     <div class="stat-card" style="--accent:var(--cyan)">
                         <div class="stat-icon">📶</div>
@@ -248,19 +250,19 @@
                         <h3>🌍 Live WAN IP Geolocation</h3>
                         <div class="ping-target-row">
                             <span class="ping-target" style="color:var(--muted)">🔗 Public IP</span>
-                            <span style="font-family:var(--mono);color:var(--cyan);font-weight:600">102.214.45.118</span>
+                            <span id="geo-ip" style="font-family:var(--mono);color:var(--cyan);font-weight:600">—</span>
                         </div>
                         <div class="ping-target-row">
                             <span class="ping-target" style="color:var(--muted)">📍 Region</span>
-                            <span style="font-family:var(--mono);color:var(--cyan);font-weight:600">Dar es Salaam, TZ</span>
+                            <span id="geo-region" style="font-family:var(--mono);color:var(--cyan);font-weight:600">—</span>
                         </div>
                         <div class="ping-target-row">
                             <span class="ping-target" style="color:var(--muted)">🏢 ISP</span>
-                            <span style="font-family:var(--mono);color:var(--cyan);font-weight:600">Airtel Tanzania PLC</span>
+                            <span id="geo-isp" style="font-family:var(--mono);color:var(--cyan);font-weight:600">—</span>
                         </div>
                         <div class="ping-target-row">
                             <span class="ping-target" style="color:var(--muted)">🛰️ ASN</span>
-                            <span style="font-family:var(--mono);color:var(--cyan);font-weight:600">AS36926</span>
+                            <span id="geo-asn" style="font-family:var(--mono);color:var(--cyan);font-weight:600">—</span>
                         </div>
                     </div>
 
@@ -957,114 +959,87 @@
             </div>
 
             <!-- ═══════════════════════════════════════════════════════════════
-            PANEL 8: 🧠 AI INTELLIGENCE & AGENTS
+            PANEL 8: 🧠 AI & AGENTS
             ═══════════════════════════════════════════════════════════════ -->
             <div class="panel" id="panel-ai">
                 <div class="ai-card">
-                    <h3>🧠 AI Network Intelligence <span class="ai-badge">BETA</span></h3>
+                    <h3>🧠 NetControl AI <span class="ai-badge">LIVE</span></h3>
                     <p style="font-size:12px;color:var(--muted);margin-bottom:16px;line-height:1.4;">
-                        Mfumo wa Akili Bandia (AI) unachambua mtandao wako kwa wakati halisi, unatoa mapendekezo, na unaweza kufanya vitendo kiotomatiki.
-                        AI Agents zinafuatilia signal, data usage, na usalama wa mtandao.
+                        Chagua LLM unayotaka, weka API key yako, kisha zungumza na AI kuhusu mtandao wako.
+                        AI inaweza kuangalia signal, vifaa, na data quota moja kwa moja — na kufanya vitendo halisi
+                        (reboot, block device, badilisha band, n.k.) baada ya wewe kuthibitisha.
                     </p>
 
-                    <!-- AI Status -->
-                    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin-bottom:16px;">
-                        <div style="background:var(--surface);border-radius:8px;padding:12px 16px;border:1px solid var(--border);">
-                            <div style="font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:1px;">Agent Status</div>
-                            <div style="display:flex;align-items:center;gap:8px;margin-top:4px;">
-                                <span style="width:8px;height:8px;border-radius:50%;background:var(--green);display:inline-block;"></span>
-                                <span style="font-family:var(--mono);color:var(--green);font-weight:600;">All 4 Agents Active</span>
-                            </div>
+                    <!-- ── LLM Provider Setup ── -->
+                    <div style="background:var(--surface);border-radius:10px;padding:16px;border:1px solid var(--border);margin-bottom:16px;">
+                        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;">
+                            <h4 style="font-size:13px;font-weight:600;color:#fff;margin:0;">⚙️ LLM Provider</h4>
+                            <span id="ai-current-status" style="font-size:11px;color:var(--muted);font-family:var(--mono);"></span>
                         </div>
-                        <div style="background:var(--surface);border-radius:8px;padding:12px 16px;border:1px solid var(--border);">
-                            <div style="font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:1px;">Last Analysis</div>
-                            <div style="font-family:var(--mono);font-size:14px;color:var(--text);margin-top:4px;">Just now</div>
-                        </div>
-                        <div style="background:var(--surface);border-radius:8px;padding:12px 16px;border:1px solid var(--border);">
-                            <div style="font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:1px;">Actions Taken</div>
-                            <div style="font-family:var(--mono);font-size:14px;color:var(--cyan);margin-top:4px;">12 today</div>
-                        </div>
-                    </div>
 
-                    <!-- AI Messages / Suggestions -->
-                    <div style="margin-bottom:16px;">
-                        <div class="ai-message">
-                            <span class="ai-label">🧠 Agent: Signal Optimizer</span>
-                            <div class="ai-text">📡 Signal quality imepungua kidogo (RSRP: -82 dBm). Ninapendekeza kubadilisha band kutoka N3 kwenda N1 ili kupata signal nzuri zaidi. Je, unataka nifanye?</div>
-                            <span class="ai-time">14:32 · Today</span>
-                            <div style="margin-top:8px;display:flex;gap:6px;">
-                                <button class="btn btn-success" style="font-size:11px;padding:3px 12px;" onclick="aiExecute('Switch to N1')">✅ Execute</button>
-                                <button class="btn btn-ghost" style="font-size:11px;padding:3px 12px;" onclick="aiDismiss()">Dismiss</button>
+                        <div id="ai-provider-grid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px;margin-bottom:14px;">
+                            <div class="ai-provider-card" data-provider="anthropic" data-model="claude-sonnet-4-5" onclick="selectAIProvider('anthropic')">
+                                <div style="font-size:20px;">🟣</div><div style="font-size:11px;font-weight:600;margin-top:4px;">Anthropic</div><div style="font-size:9px;color:var(--muted);">Claude</div>
+                            </div>
+                            <div class="ai-provider-card" data-provider="openai" data-model="gpt-4o" onclick="selectAIProvider('openai')">
+                                <div style="font-size:20px;">🟢</div><div style="font-size:11px;font-weight:600;margin-top:4px;">OpenAI</div><div style="font-size:9px;color:var(--muted);">GPT</div>
+                            </div>
+                            <div class="ai-provider-card" data-provider="gemini" data-model="gemini-2.0-flash" onclick="selectAIProvider('gemini')">
+                                <div style="font-size:20px;">🔵</div><div style="font-size:11px;font-weight:600;margin-top:4px;">Gemini</div><div style="font-size:9px;color:var(--muted);">Google</div>
+                            </div>
+                            <div class="ai-provider-card" data-provider="moonshot" data-model="moonshot-v1-8k" onclick="selectAIProvider('moonshot')">
+                                <div style="font-size:20px;">🌙</div><div style="font-size:11px;font-weight:600;margin-top:4px;">Moonshot</div><div style="font-size:9px;color:var(--muted);">Kimi</div>
+                            </div>
+                            <div class="ai-provider-card" data-provider="deepseek" data-model="deepseek-chat" onclick="selectAIProvider('deepseek')">
+                                <div style="font-size:20px;">🐋</div><div style="font-size:11px;font-weight:600;margin-top:4px;">DeepSeek</div><div style="font-size:9px;color:var(--muted);">Chat</div>
+                            </div>
+                            <div class="ai-provider-card" data-provider="openrouter" data-model="anthropic/claude-3.5-sonnet" onclick="selectAIProvider('openrouter')">
+                                <div style="font-size:20px;">🌐</div><div style="font-size:11px;font-weight:600;margin-top:4px;">OpenRouter</div><div style="font-size:9px;color:var(--muted);">Multi</div>
                             </div>
                         </div>
-                        <div class="ai-message">
-                            <span class="ai-label">🧠 Agent: Data Guardian</span>
-                            <div class="ai-text">📊 Matumizi ya data yamepanda kwa 23% wiki hii. Samsung TV ndiyo inatumia data nyingi (6.2 GB leo). Ninapendekeza kuweka kikomo cha 3 GB kwa kifaa hiki.</div>
-                            <span class="ai-time">13:15 · Today</span>
-                            <div style="margin-top:8px;display:flex;gap:6px;">
-                                <button class="btn btn-success" style="font-size:11px;padding:3px 12px;" onclick="aiExecute('Limit Samsung TV to 3GB')">✅ Apply Limit</button>
-                                <button class="btn btn-ghost" style="font-size:11px;padding:3px 12px;" onclick="aiDismiss()">Dismiss</button>
+
+                        <div id="ai-provider-config" style="display:none;">
+                            <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
+                                <input type="password" id="ai-api-key" class="form-input" style="flex:2;min-width:200px;font-family:var(--mono);font-size:12px;" placeholder="Weka API key yako (sk-... au AIza...)">
+                                <input type="text" id="ai-model-input" class="form-input" style="flex:1;min-width:140px;font-family:var(--mono);font-size:12px;" placeholder="model name">
                             </div>
-                        </div>
-                        <div class="ai-message">
-                            <span class="ai-label">🧠 Agent: Security Sentinel</span>
-                            <div class="ai-text">🛡️ Kifaa kipya (MAC: DE:AD:BE:EF:00:01) kimejaribu kuunganika mara 3 katika dakika 5. Hii inaweza kuwa shambulio la brute-force. Nimelizuia kiotomatiki.</div>
-                            <span class="ai-time">11:02 · Today</span>
-                            <div style="margin-top:8px;display:flex;gap:6px;">
-                                <button class="btn btn-ghost" style="font-size:11px;padding:3px 12px;" onclick="aiDismiss()">Dismiss</button>
-                            </div>
-                        </div>
-                        <div class="ai-message">
-                            <span class="ai-label">🧠 Agent: Performance Monitor</span>
-                            <div class="ai-text">⚡ Speed test ya mwisho ilionyesha download 45.2 Mbps na upload 12.8 Mbps. Hii ni bora kuliko wastani wa eneo lako (32 Mbps). Mipangilio ya sasa ni bora.</div>
-                            <span class="ai-time">09:45 · Today</span>
-                            <div style="margin-top:8px;display:flex;gap:6px;">
-                                <button class="btn btn-ghost" style="font-size:11px;padding:3px 12px;" onclick="aiDismiss()">Dismiss</button>
+                            <div style="display:flex;gap:8px;">
+                                <button class="btn btn-primary" style="font-size:12px;" onclick="saveAISettings()">💾 Save Settings</button>
+                                <button class="btn btn-ghost" style="font-size:12px;" onclick="testAIConnection()">🔌 Test Connection</button>
+                                <span id="ai-test-result" style="font-size:11px;align-self:center;"></span>
                             </div>
                         </div>
                     </div>
 
-                    <!-- AI Input / Command Console -->
-                    <div style="background:var(--surface);border-radius:8px;padding:16px;border:1px solid var(--border);">
-                        <div style="font-size:13px;font-weight:600;color:#fff;margin-bottom:8px;">🤖 AI Command Console</div>
+                    <!-- ── Chat ── -->
+                    <div style="background:var(--surface);border-radius:10px;padding:16px;border:1px solid var(--border);margin-bottom:16px;">
+                        <h4 style="font-size:13px;font-weight:600;color:#fff;margin:0 0 10px 0;">💬 Chat na AI Kuhusu Mtandao Wako</h4>
+                        <div id="ai-chat-messages" style="max-height:340px;overflow-y:auto;display:flex;flex-direction:column;gap:10px;margin-bottom:12px;padding:4px;">
+                            <div class="ai-message">
+                                <span class="ai-label">🧠 NetControl AI</span>
+                                <div class="ai-text">Habari! Nina uwezo wa kuangalia signal, vifaa vilivyounganishwa, data quota, na kufanya vitendo kwenye router yako. Weka LLM provider hapo juu kwanza kama bado, kisha niulize chochote.</div>
+                            </div>
+                        </div>
                         <div class="ai-input-row">
-                            <input type="text" id="ai-command-input" placeholder="Andika amri kwa AI ... (mfano: 'optimize signal', 'block device')" style="flex:1;min-width:200px;">
-                            <button class="btn btn-primary" onclick="sendAICommand()" style="min-width:80px;">📤 Send</button>
-                            <button class="btn btn-ghost" style="border-color:var(--purple);color:var(--purple);min-width:80px;" onclick="clearAIHistory()">🗑 Clear</button>
+                            <input type="text" id="ai-chat-input" placeholder="Mfano: 'Angalia signal yangu' au 'Ni vifaa vingapi vimeunganishwa?'" onkeydown="if(event.key==='Enter')sendAIChatMessage()">
+                            <button class="btn btn-primary" onclick="sendAIChatMessage()" style="min-width:80px;">📤 Send</button>
+                            <button class="btn btn-ghost" style="border-color:var(--purple);color:var(--purple);min-width:80px;" onclick="clearAIChat()">🗑 Clear</button>
                         </div>
                         <div class="ai-suggestions">
-                            <span class="chip" onclick="setAICommand('optimize signal')">📡 Optimize Signal</span>
-                            <span class="chip" onclick="setAICommand('block device DE:AD:BE:EF:00:01')">🔒 Block Device</span>
-                            <span class="chip" onclick="setAICommand('check data usage')">📊 Check Data</span>
-                            <span class="chip" onclick="setAICommand('reboot router')">🔄 Reboot Router</span>
-                            <span class="chip" onclick="setAICommand('generate report')">📝 Generate Report</span>
-                            <span class="chip" onclick="setAICommand('lock band N78')">📡 Lock Band N78</span>
-                        </div>
-                        <div id="ai-response-area" style="margin-top:12px;padding:12px;background:var(--bg);border-radius:6px;border:1px solid var(--border);font-size:12px;color:var(--text);font-family:var(--mono);display:none;line-height:1.6;">
-                            <span style="color:var(--purple);">🤖 AI:</span> <span id="ai-response-text">Processing your request...</span>
+                            <span class="chip" onclick="quickAIPrompt('Angalia hali ya signal na mtandao kwa sasa')">📡 Angalia Signal</span>
+                            <span class="chip" onclick="quickAIPrompt('Ni vifaa vipi vimeunganishwa kwenye mtandao sasa?')">📱 Vifaa Vilivyounganishwa</span>
+                            <span class="chip" onclick="quickAIPrompt('Nimetumia data kiasi gani mwezi huu?')">📊 Data Quota</span>
+                            <span class="chip" onclick="quickAIPrompt('Piga ping google.com uangalie muunganisho')">🌐 Ping Test</span>
+                            <span class="chip" onclick="quickAIPrompt('Anzisha upya router')">🔄 Reboot Router</span>
+                            <span class="chip" onclick="quickAIPrompt('Fanya muhtasari wa hali ya mtandao wangu kwa ujumla')">📝 Muhtasari</span>
                         </div>
                     </div>
 
-                    <!-- AI Automation Alerts -->
-                    <div style="margin-top:16px;">
-                        <h4 style="font-size:13px;font-weight:600;color:#fff;margin-bottom:10px;">⚡ AI Automation Alerts</h4>
-                        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
-                            <div style="background:var(--surface);border-radius:6px;padding:10px 14px;border:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;">
-                                <span style="font-size:12px;">📡 Auto Band Switch</span>
-                                <div class="toggle on" onclick="toggleEl(this)" style="width:34px;height:18px;"></div>
-                            </div>
-                            <div style="background:var(--surface);border-radius:6px;padding:10px 14px;border:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;">
-                                <span style="font-size:12px;">🛡️ Auto Block Suspicious</span>
-                                <div class="toggle on" onclick="toggleEl(this)" style="width:34px;height:18px;"></div>
-                            </div>
-                            <div style="background:var(--surface);border-radius:6px;padding:10px 14px;border:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;">
-                                <span style="font-size:12px;">📊 Auto Data Report</span>
-                                <div class="toggle on" onclick="toggleEl(this)" style="width:34px;height:18px;"></div>
-                            </div>
-                            <div style="background:var(--surface);border-radius:6px;padding:10px 14px;border:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;">
-                                <span style="font-size:12px;">🔔 Auto Alert Notify</span>
-                                <div class="toggle on" onclick="toggleEl(this)" style="width:34px;height:18px;"></div>
-                            </div>
+                    <!-- ── Real Action Log (populated only when AI actually executes something) ── -->
+                    <div>
+                        <h4 style="font-size:13px;font-weight:600;color:#fff;margin-bottom:10px;">⚡ AI Action Log</h4>
+                        <div id="ai-action-log" style="display:flex;flex-direction:column;gap:6px;">
+                            <div style="font-size:11px;color:var(--muted);">Hakuna vitendo bado — vitendo halisi vya AI vitaonekana hapa.</div>
                         </div>
                     </div>
                 </div>
@@ -1181,6 +1156,32 @@
                                     </div>
                                 </div>
                                 <pre id="api-tester-output" style="margin:0;padding:10px;background:rgba(0,0,0,0.4);border-radius:6px;border-left:3px solid var(--cyan);font-family:var(--mono);font-size:11px;color:var(--text);overflow-x:auto;max-height:300px;overflow-y:auto;white-space:pre-wrap;word-break:break-all;"></pre>
+                            </div>
+                        </div>
+
+                        <!-- Raw CMD Runner -->
+                        <div style="background:var(--bg);border-radius:8px;padding:14px;border:1px solid var(--border);margin-bottom:14px;">
+                            <h4 style="font-size:12px;color:var(--cyan);font-family:var(--mono);margin:0 0 6px 0;">🔬 Raw CMD Runner</h4>
+                            <p style="font-size:11px;color:var(--muted);margin:0 0 12px 0;">Piga cmd yoyote moja kwa moja kwenye router halisi — hakuna haja ya F12/DevTools tena.</p>
+                            <div style="display:flex;gap:8px;margin-bottom:10px;flex-wrap:wrap;">
+                                <input type="number" id="raw-cmd-number" class="form-input" style="width:90px;font-family:var(--mono);font-size:12px;" placeholder="cmd #">
+                                <select id="raw-cmd-method" class="form-select" style="width:90px;font-family:var(--mono);font-size:12px;">
+                                    <option value="GET">GET</option>
+                                    <option value="POST">POST</option>
+                                </select>
+                                <button class="btn btn-primary" style="padding:0 16px;font-size:12px;" onclick="runRawCmd()">▶ Run CMD</button>
+                            </div>
+                            <label class="form-label" style="font-size:11px;">Extra Params (JSON, optional)</label>
+                            <textarea id="raw-cmd-params" class="form-input" rows="2" style="font-family:var(--mono);font-size:11px;resize:vertical;margin-bottom:10px;" placeholder='{"device_mac": "aa:bb:cc:dd:ee:ff"}'></textarea>
+                            <div id="raw-cmd-response" style="display:none;">
+                                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+                                    <span style="font-size:11px;color:var(--muted);">Response</span>
+                                    <div style="display:flex;gap:8px;align-items:center;">
+                                        <span id="raw-cmd-time" style="font-size:10px;color:var(--muted);"></span>
+                                        <button class="btn btn-ghost" style="font-size:10px;padding:2px 8px;" onclick="copyRawCmdResponse()">📋 Copy</button>
+                                    </div>
+                                </div>
+                                <pre id="raw-cmd-output" style="margin:0;padding:10px;background:rgba(0,0,0,0.4);border-radius:6px;border-left:3px solid var(--cyan);font-family:var(--mono);font-size:11px;color:var(--text);overflow-x:auto;max-height:300px;overflow-y:auto;white-space:pre-wrap;word-break:break-all;"></pre>
                             </div>
                         </div>
 
@@ -1579,6 +1580,6 @@ curl -X GET "http://192.168.1.1/api/v1/status" \
 
     <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js">
     </script>
-    <script src="js/app.js"></script>
+    <script src="js/app.js?v=20260703"></script>
 </body>
 </html>

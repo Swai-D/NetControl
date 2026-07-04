@@ -1,9 +1,9 @@
 const express = require('express');
 const http    = require('http');
+const apiKeyStore = require('../services/apiKeyStore');
 const router  = express.Router();
 
 // ── In-memory store ──────────────────────────────────────────
-let currentApiKey  = `nc_live_${require('crypto').randomBytes(10).toString('hex')}`;
 let webhookUrl     = '';
 let webhookHealth  = { status: 'unconfigured', lastPing: null, lastCode: null };
 const requestLog   = [];
@@ -17,15 +17,16 @@ function logRequest(method, path, status) {
   if (requestLog.length > 50) requestLog.pop();
 }
 
-// ── API Key ──────────────────────────────────────────────────
+// ── API Key — now a REAL functional key, checked in dashboardAuth's ──
+// requireAuth middleware, not just cosmetic.
 router.get('/apikey', (req, res) => {
-  res.json({ success: true, apiKey: currentApiKey });
+  res.json({ success: true, apiKey: apiKeyStore.getApiKey() });
 });
 
 router.post('/apikey/regenerate', (req, res) => {
-  currentApiKey = `nc_live_${require('crypto').randomBytes(10).toString('hex')}`;
+  const newKey = apiKeyStore.regenerateApiKey();
   console.log('🔑 API Key imebadilishwa');
-  res.json({ success: true, apiKey: currentApiKey });
+  res.json({ success: true, apiKey: newKey });
 });
 
 // ── Webhook ──────────────────────────────────────────────────
@@ -93,10 +94,12 @@ router.get('/logs', (req, res) => {
 });
 
 // ── API Docs content ─────────────────────────────────────────
-const apiDocs = {
+function buildApiDocs() {
+  const key = apiKeyStore.getApiKey();
+  return {
   status: `# GET /api/router/status
 curl -X GET "http://localhost:3000/api/router/status" \\
-  -H "Authorization: Bearer ${currentApiKey}"
+  -H "Authorization: Bearer ${key}"
 
 # Response:
 {
@@ -112,7 +115,7 @@ curl -X GET "http://localhost:3000/api/router/status" \\
 
   signal: `# GET /api/router/signal
 curl -X GET "http://localhost:3000/api/router/signal" \\
-  -H "Authorization: Bearer ${currentApiKey}"
+  -H "Authorization: Bearer ${key}"
 
 # Response:
 {
@@ -129,7 +132,7 @@ curl -X GET "http://localhost:3000/api/router/signal" \\
 
   devices: `# GET /api/router/devices
 curl -X GET "http://localhost:3000/api/router/devices" \\
-  -H "Authorization: Bearer ${currentApiKey}"
+  -H "Authorization: Bearer ${key}"
 
 # Response:
 {
@@ -148,17 +151,56 @@ curl -X GET "http://localhost:3000/api/router/devices" \\
 
   sms: `# POST /api/router/sms/send
 curl -X POST "http://localhost:3000/api/router/sms/send" \\
-  -H "Authorization: Bearer ${currentApiKey}" \\
+  -H "Authorization: Bearer ${key}" \\
   -H "Content-Type: application/json" \\
   -d '{"phone": "0712345678", "msg": "Hello from NetControl"}'
 
-# GET SMS Inbox
+# GET SMS Inbox (cmd 12)
 curl -X GET "http://localhost:3000/api/router/sms" \\
-  -H "Authorization: Bearer ${currentApiKey}"`
-};
+  -H "Authorization: Bearer ${key}"
+
+# Delete SMS (cmd 14)
+curl -X POST "http://localhost:3000/api/router/sms/delete" \\
+  -H "Authorization: Bearer ${key}" \\
+  -H "Content-Type: application/json" \\
+  -d '{"msgId": "3"}'`,
+
+  wifi: `# GET /api/router/wifi — 2.4G + 5G info (cmd 209/210)
+curl -X GET "http://localhost:3000/api/router/wifi" \\
+  -H "Authorization: Bearer ${key}"
+
+# POST /api/router/wifi — save (cmd 2 for 2.4G, cmd 211 for 5G)
+curl -X POST "http://localhost:3000/api/router/wifi" \\
+  -H "Authorization: Bearer ${key}" \\
+  -H "Content-Type: application/json" \\
+  -d '{"wlan2g_ssid":"MyWifi","wlan2g_wpapsk":"pass1234"}'`,
+
+  system: `# GET /api/router/system/cpu (cmd 1015)
+curl -X GET "http://localhost:3000/api/router/system/cpu" \\
+  -H "Authorization: Bearer ${key}"
+
+# GET /api/router/system/temperature (cmd 1016)
+curl -X GET "http://localhost:3000/api/router/system/temperature" \\
+  -H "Authorization: Bearer ${key}"`,
+
+  network: `# GET/POST /api/router/network-mode (cmd 218)
+# mode: 1=Auto 2=4G-only 3=3G-only 4=2G-only 5=5G-only
+curl -X POST "http://localhost:3000/api/router/network-mode" \\
+  -H "Authorization: Bearer ${key}" \\
+  -H "Content-Type: application/json" \\
+  -d '{"mode": 2}'`,
+
+  ussd: `# POST /api/router/ussd (cmd 350)
+curl -X POST "http://localhost:3000/api/router/ussd" \\
+  -H "Authorization: Bearer ${key}" \\
+  -H "Content-Type: application/json" \\
+  -d '{"code": "*149*01#"}'`,
+  };
+}
 
 router.get('/docs/:endpoint', (req, res) => {
-  const doc = apiDocs[req.params.endpoint];
+  const docs = buildApiDocs();
+  const doc = docs[req.params.endpoint];
   if (!doc) return res.status(404).json({ success: false, error: 'Docs haipatikani' });
   res.json({ success: true, content: doc });
 });

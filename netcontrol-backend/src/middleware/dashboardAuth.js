@@ -1,5 +1,6 @@
 const crypto  = require('crypto');
 const { getValidSession } = require('../services/routerAuth');
+const apiKeyStore = require('../services/apiKeyStore');
 
 const SESSION_SECRET      = process.env.SESSION_SECRET || crypto.randomBytes(32).toString('hex');
 const SESSION_DURATION_MS = 8 * 60 * 60 * 1000; // 8 hrs
@@ -32,6 +33,30 @@ function extractToken(req) {
 
 // ── Middleware ───────────────────────────────────────────────
 function requireAuth(req, res, next) {
+  // Bearer token could be the Developer API key instead of a dashboard session —
+  // check that first since it's now a real, functional auth path.
+  const auth = req.headers['authorization'];
+  const bearer = auth?.startsWith('Bearer ') ? auth.slice(7) : null;
+
+  if (bearer && apiKeyStore.isValidApiKey(bearer)) {
+    const shared = apiKeyStore.getSharedRouterSession();
+    if (!shared) {
+      return res.status(401).json({ success: false, error: 'API key ni sahihi, lakini hakuna router session bado. Login kwenye dashboard kwanza.' });
+    }
+    req.session = { routerSessionId: shared.routerSessionId };
+    req.refreshRouterSession = async () => {
+      const newSid = await getValidSession(shared.password, shared.routerSessionId);
+      if (newSid) {
+        shared.routerSessionId = newSid;
+        req.session.routerSessionId = newSid;
+        apiKeyStore.setSharedRouterSession(newSid, shared.password);
+        return true;
+      }
+      return false;
+    };
+    return next();
+  }
+
   const token = extractToken(req);
   if (!verifyToken(token)) {
     return res.status(401).json({ success: false, error: 'Unauthenticated. Login tena.' });
@@ -47,6 +72,7 @@ function requireAuth(req, res, next) {
     if (newSid) {
       session.routerSessionId = newSid;
       store.sessionId = newSid;
+      apiKeyStore.setSharedRouterSession(newSid, store.password);
       console.log('🔄 Router session imesasishwa automatically');
       return true;
     }
@@ -74,6 +100,7 @@ async function handleLogin(req, res) {
     const token = createToken();
     sessions.set(token, { expiry: Date.now() + SESSION_DURATION_MS, routerSessionId: sessionId });
     routerSessionStore.set(token, { sessionId, password });
+    apiKeyStore.setSharedRouterSession(sessionId, password);
 
     res.cookie('dashboard_session', token, {
       httpOnly: true,

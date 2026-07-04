@@ -10,11 +10,23 @@ function getToken() { return localStorage.getItem('nc_token'); }
 function setToken(t) { localStorage.setItem('nc_token', t); }
 function clearToken() { localStorage.removeItem('nc_token'); }
 
+let loggingOut = false;
+
 function apiFetch(path, options = {}) {
     const token = getToken();
     const headers = { 'Content-Type': 'application/json', ...(options.headers || {}) };
     if (token) headers['Authorization'] = `Bearer ${token}`;
-    return fetch(`${API_BASE}${path}`, { ...options, headers, credentials: 'include' });
+    return fetch(`${API_BASE}${path}`, { ...options, headers, credentials: 'include' })
+        .then(res => {
+            // Session imekwisha/haipo halali — toka moja kwa moja, popote ilipotokea
+            if (res.status === 401 && !path.startsWith('/auth/') && !loggingOut) {
+                loggingOut = true;
+                toast('🔒 Session imeisha — unatoka nje...', 'warning');
+                logoutGate();
+                setTimeout(() => { loggingOut = false; }, 2000);
+            }
+            return res;
+        });
 }
 
 // ── Helpers ───────────────────────────────────────────────────
@@ -86,6 +98,7 @@ async function submitGateLogin() {
         if (res.ok && data.success) {
             if (data.token) setToken(data.token);
             hideLoginShield();
+            startSessionCountdown();
             startTelemetryPolling();
         } else {
             showGateError(data.error || "Login imekataliwa.");
@@ -103,10 +116,46 @@ function showGateError(msg) {
     toast(msg, "error");
 }
 
+let sessionExpiryAt = null;
+let countdownInterval = null;
+
+const SESSION_DURATION_MS = 8 * 60 * 60 * 1000; // lazima ilingane na backend (dashboardAuth.js)
+
+function startSessionCountdown() {
+    sessionExpiryAt = Date.now() + SESSION_DURATION_MS;
+    if (countdownInterval) clearInterval(countdownInterval);
+    updateSessionCountdown();
+    countdownInterval = setInterval(updateSessionCountdown, 30000);
+}
+
+function updateSessionCountdown() {
+    const el = document.getElementById('session-countdown');
+    if (!sessionExpiryAt) { if (el) el.textContent = ''; return; }
+    const msLeft = sessionExpiryAt - Date.now();
+    if (msLeft <= 0) {
+        if (el) el.textContent = '⏰ Session imekwisha';
+        toast('⏰ Session imeisha muda wake — unatoka nje...', 'warning');
+        logoutGate();
+        return;
+    }
+    const h = Math.floor(msLeft / 3600000);
+    const m = Math.floor((msLeft % 3600000) / 60000);
+    if (el) el.textContent = `🕐 Session: ${h}h ${m}m imebaki`;
+}
+
+function confirmLogout() {
+    showModal('🚪 Logout', 'Una uhakika unataka kutoka kwenye dashboard?', () => {
+        toast('👋 Unatoka...', 'info');
+        logoutGate();
+    });
+}
+
 function logoutGate() {
     apiFetch('/auth/logout', { method: 'POST' }).catch(() => {});
     clearToken();
     if (statsInterval) clearInterval(statsInterval);
+    if (countdownInterval) { clearInterval(countdownInterval); countdownInterval = null; }
+    sessionExpiryAt = null;
     showLoginShield();
     toast("🔒 Session discarded.", "info");
 }
@@ -119,10 +168,56 @@ function startTelemetryPolling() {
     // Load hotspot data once after login
     loadHotspotVouchers();
     loadHotspotSessions();
+    loadDeviceExtras();
+    loadDataQuota();
+    loadGeolocation();
     initTrafficChart();
     if (statsInterval) clearInterval(statsInterval);
     fetchAllData();
     statsInterval = setInterval(fetchAllData, 5000);
+    setInterval(loadDataQuota, 60000);   // quota inabadilika taratibu, sio kila 5s
+    setInterval(loadGeolocation, 300000); // IP mara chache hubadilika
+}
+
+// cmd 337 — real monthly quota. Confirmed live: limitSize (GB),
+// mon_download_flow (MB, monthly downloaded so far).
+async function loadDataQuota() {
+    try {
+        const res  = await apiFetch('/api/router/data-quota');
+        const data = await res.json();
+        if (!data.success) return;
+
+        const limitGB = parseFloat(data.limitSize || 0);
+        const usedGB  = parseFloat(data.mon_download_flow || 0) / 1024; // MB → GB
+        const remaining = Math.max(0, limitGB - usedGB);
+
+        if (limitGB > 0) {
+            setHTML('sim-balance', `${remaining.toFixed(1)} <span class="stat-unit">GB</span>`);
+            setText('remaining-data', `${remaining.toFixed(1)} GB`);
+        } else {
+            setHTML('sim-balance', `— <span class="stat-unit">GB</span>`);
+            setText('remaining-data', '—');
+        }
+
+        // startDate = siku ya mwezi ambapo quota inarudi upya (field haijathibitishwa 100%)
+        if (data.startDate) {
+            setHTML('data-expiry', `Siku ${data.startDate}`);
+            setText('expiry-date', `kila mwezi`);
+        }
+    } catch (e) { console.warn('Data quota load error:', e.message); }
+}
+
+// WAN IP geolocation — real, via free public API against the actual WAN IP
+async function loadGeolocation() {
+    try {
+        const res  = await apiFetch('/api/router/geolocation');
+        const data = await res.json();
+        if (!data.success) return;
+        setText('geo-ip', data.ip || '—');
+        setText('geo-region', data.region || '—');
+        setText('geo-isp', data.isp || '—');
+        setText('geo-asn', data.asn || '—');
+    } catch (e) { console.warn('Geolocation load error:', e.message); }
 }
 
 async function fetchAllData() {
@@ -240,7 +335,7 @@ function updateSignalUI(d) {
     setText('total-dl',    rxGB);
     setText('total-ul',    txGB);
     setHTML('today-usage', `${rxGB} <span class="stat-unit">GB</span>`);
-    setText('remaining-data', `${Math.max(0, 100 - parseFloat(rxGB)).toFixed(1)} GB`);
+    // remaining-data sasa inatoka loadDataQuota() (cmd 337 halisi), sio hardcoded 100GB tena
 
     // Live rates: netWanRxRate/TxRate are bytes/s from router → convert to Mbps
     const dlMbps = ((parseInt(d.netWanRxRate || 0) * 8) / 1e6).toFixed(2);
@@ -259,7 +354,54 @@ function updateSignalUI(d) {
 }
 
 // ── CMD 223: Devices ─────────────────────────────────────────
+let devicesCache   = [];
+let deviceNicknames = {};
+let blockedMacsSet  = new Set();
+
+function guessDeviceIcon(hostname) {
+    const h = (hostname || '').toLowerCase();
+    if (!hostname || hostname === '*') return '❓';
+    if (/tv|samsung.*tv|lg.*tv|roku|firestick|chromecast/.test(h)) return '📺';
+    if (/playstation|ps5|ps4|xbox|nintendo|switch/.test(h)) return '🎮';
+    if (/echo|alexa|speaker|sonos|homepod/.test(h)) return '🔊';
+    if (/desktop|pc-|-pc\b/.test(h)) return '💻';
+    if (/iphone|android|galaxy|pixel|redmi|tecno|infinix/.test(h)) return '📱';
+    if (/ipad|tablet/.test(h)) return '📱';
+    if (/laptop|macbook|notebook/.test(h)) return '💻';
+    return '📱';
+}
+
+async function loadDeviceExtras() {
+    try {
+        const [nickRes, blockedRes] = await Promise.all([
+            apiFetch('/api/router/device-nicknames'),
+            apiFetch('/api/router/blocked-devices'),
+        ]);
+        const nickData = await nickRes.json();
+        const blockedData = await blockedRes.json();
+        if (nickData.success) deviceNicknames = nickData.nicknames || {};
+        if (blockedData.success) blockedMacsSet = new Set((blockedData.blocked || []).map(m => m.toLowerCase()));
+    } catch (e) { console.warn('Device extras load error:', e.message); }
+}
+
+async function renameDevice(mac) {
+    const current = deviceNicknames[mac.toLowerCase()] || '';
+    const name = prompt('Jina la kifaa:', current);
+    if (name === null) return; // cancelled
+    try {
+        const res  = await apiFetch('/api/router/device-nickname', { method: 'POST', body: JSON.stringify({ mac, nickname: name }) });
+        const data = await res.json();
+        if (data.success) {
+            deviceNicknames[mac.toLowerCase()] = name;
+            renderDevices(devicesCache);
+            toast('✅ Jina limehifadhiwa', 'success');
+        }
+    } catch (e) { toast('❌ Imeshindwa kuhifadhi jina', 'error'); }
+}
+
 function updateDevicesUI(devices) {
+    devicesCache = devices;
+
     // Set total count
     setText('device-count', devices.length);
     setText('online-devices-count', devices.length);
@@ -294,14 +436,29 @@ function renderDevices(devices) {
     const tbody = document.getElementById('devices-tbody');
     if (!tbody) return;
     if (!devices.length) {
-        tbody.innerHTML = `<tr><td colspan="6" style="text-align:center;color:var(--muted);padding:24px">Hakuna devices zilizounganishwa</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="9" style="text-align:center;color:var(--muted);padding:24px">Hakuna devices zilizounganishwa</td></tr>`;
         return;
     }
     tbody.innerHTML = devices.map((d, i) => {
-        const icon    = d.interface === 'wlan' ? '📱' : '💻';
-        const name    = d.hostname && d.hostname !== '*' ? d.hostname : `Device ${i + 1}`;
-        const expires = d.expires ? new Date(parseInt(d.expires) * 1000).toLocaleString() : '—';
-        const ifBadge = d.interface === 'wlan' ? 'badge-cyan' : 'badge-green';
+        const macLower = (d.mac || '').toLowerCase();
+        const nickname = deviceNicknames[macLower];
+        const rawName  = d.hostname && d.hostname !== '*' ? d.hostname : `Device ${i + 1}`;
+        const name     = nickname || rawName;
+        const icon     = guessDeviceIcon(d.hostname);
+        const isBlocked = blockedMacsSet.has(macLower);
+        const ifBadge  = d.interface?.includes('wlan') ? 'badge-cyan' : 'badge-green';
+        const bandLabel = d.interface === 'wlan5g' || d.interface === '5g' ? '5G'
+                         : d.interface === 'wlan2g' || d.interface === '2g' ? '2.4G'
+                         : d.interface?.includes('wlan') ? 'WiFi' : 'Wired';
+        const signalCell = (d.rssi !== undefined && d.rssi !== null && d.rssi !== '')
+            ? `<span style="color:${parseInt(d.rssi) > -60 ? 'var(--green)' : parseInt(d.rssi) > -75 ? 'var(--yellow)' : 'var(--red)'}">${d.rssi} dBm</span>`
+            : `<span style="color:var(--muted)" title="Wired device au signal haipatikani">—</span>`;
+        const usage = (d.flow !== undefined && d.flow !== null && d.flow !== '')
+            ? `${(parseInt(d.flow) / 1e6).toFixed(1)} MB` : '—';
+        const safeMac = (d.mac || '').replace(/'/g, '');
+        const statusBadge = isBlocked
+            ? `<span class="badge badge-red">⛔ Blocked</span>`
+            : `<span class="badge badge-green">● Online</span>`;
         return `<tr>
             <td><div style="display:flex;align-items:center;gap:8px">
                 <span style="font-size:20px">${icon}</span>
@@ -309,12 +466,60 @@ function renderDevices(devices) {
                 <div style="font-size:11px;color:var(--muted)">${d.mac}</div></div>
             </div></td>
             <td><span style="font-family:var(--mono);color:var(--cyan);font-size:13px">${d.ip}</span></td>
-            <td><span class="badge ${ifBadge}">${d.interface}</span></td>
             <td style="font-family:var(--mono);font-size:11px;color:var(--muted)">${d.mac}</td>
-            <td style="font-size:11px;color:var(--muted)">${expires}</td>
-            <td><span class="badge badge-green">● Online</span></td>
+            <td><span class="badge ${ifBadge}">${bandLabel}</span></td>
+            <td style="font-size:12px">${signalCell}</td>
+            <td style="font-size:12px;color:var(--text)">${usage}</td>
+            <td style="font-size:11px;color:var(--muted)" title="Bandwidth limit per-device haijawekwa bado">—</td>
+            <td>${statusBadge}</td>
+            <td style="white-space:nowrap">
+                <button class="icon-btn" title="Badilisha jina" onclick="renameDevice('${safeMac}')">✏️</button>
+                ${isBlocked
+                    ? `<button class="icon-btn" title="Unblock" onclick="unblockDevice('${safeMac}')">✅</button>`
+                    : `<button class="icon-btn danger" title="Block device" onclick="blockDevice('${safeMac}')">🚫</button>`}
+            </td>
         </tr>`;
     }).join('');
+}
+
+async function unblockDevice(mac) {
+    try {
+        const res  = await apiFetch('/api/router/unblock-device', { method: 'POST', body: JSON.stringify({ mac }) });
+        const data = await res.json();
+        if (data.success) {
+            blockedMacsSet.delete(mac.toLowerCase());
+            renderDevices(devicesCache);
+            toast('✅ Kifaa hakijazuiwa tena (local status)', 'success');
+        }
+    } catch (e) { toast('❌ Imeshindwa', 'error'); }
+}
+
+async function refreshDevices() {
+    try {
+        await loadDeviceExtras();
+        const res  = await apiFetch('/api/router/devices');
+        const data = await res.json();
+        if (data.success) { updateDevicesUI(data.devices || []); toast('✅ Devices zimesasishwa', 'success'); }
+        else toast('❌ Imeshindwa ku-refresh devices', 'error');
+    } catch (e) { toast('❌ Refresh imeshindwa', 'error'); }
+}
+
+function kickAll() {
+    const guests = devicesCache.filter(d => d.interface?.includes('wlan'));
+    if (!guests.length) { toast('ℹ️ Hakuna WiFi guests wa kuzuia', 'info'); return; }
+    showModal('⛔ Kick All Guests', `Zuia vifaa vyote vya WiFi (${guests.length})? Vifaa vya waya (wired) havitaguswa.`, async () => {
+        toast(`⏳ Inazuia vifaa ${guests.length}...`, 'warning');
+        let ok = 0;
+        for (const d of guests) {
+            try {
+                const res = await apiFetch('/api/router/block-device', { method: 'POST', body: JSON.stringify({ mac: d.mac, policy: '0' }) });
+                const data = await res.json();
+                if (data.success) ok++;
+            } catch (e) {}
+        }
+        toast(`✅ ${ok}/${guests.length} vimezuiwa`, ok === guests.length ? 'success' : 'warning');
+        refreshDevices();
+    });
 }
 
 // ── Signal Bars ──────────────────────────────────────────────
@@ -384,6 +589,8 @@ function switchPanel(id) {
     setText('page-sub',   info.sub);
     if (id === 'dashboard' && !window._trafficChart) initTrafficChart();
     if (id === 'developer') setTimeout(() => loadDeveloperPanel(), 100);
+    if (id === 'wificonfig') loadWifiSettings();
+    if (id === 'ai') loadAISettings();
 }
 
 // Clock
@@ -392,11 +599,22 @@ setInterval(() => {
     if (el) el.textContent = new Date().toLocaleTimeString('en-TZ', { hour12: false });
 }, 1000);
 
-// Weather (static — router haitoi hii data)
-setInterval(() => {
+// Weather — REAL, via Open-Meteo (free, no API key). Dar es Salaam coords.
+async function loadWeather() {
     const el = document.getElementById('live-weather');
-    if (el) el.innerHTML = `<span>☀️</span><span class="weather-temp" style="color:var(--cyan);font-weight:600">27°C</span>`;
-}, 60000);
+    try {
+        const res = await fetch('https://api.open-meteo.com/v1/forecast?latitude=-6.7924&longitude=39.2083&current=temperature_2m,weather_code');
+        const data = await res.json();
+        const temp = Math.round(data.current?.temperature_2m);
+        const code = data.current?.weather_code;
+        const icon = code === 0 ? '☀️' : code <= 3 ? '⛅' : code <= 67 ? '🌧️' : code <= 77 ? '❄️' : code <= 99 ? '⛈️' : '🌤️';
+        if (el) el.innerHTML = `<span>${icon}</span><span class="weather-temp" style="color:var(--cyan);font-weight:600">${temp}°C</span>`;
+    } catch (e) {
+        if (el) el.innerHTML = `<span>🌤️</span><span class="weather-temp" style="color:var(--muted)">—°C</span>`;
+    }
+}
+loadWeather();
+setInterval(loadWeather, 900000); // kila dakika 15 — hali ya hewa haibadiliki haraka
 
 // CPU/RAM simulated (router haitoi hii data)
 setInterval(() => {
@@ -407,17 +625,25 @@ setInterval(() => {
     setText('ram-percent', ram + '%'); setWidth('ram-progress', ram); setText('ram-used', Math.round((ram / 100) * 256));
 }, 8000);
 
-// Ping monitor simulated
-setInterval(() => {
-    [{ id:'ping-google',base:14 },{ id:'ping-cf',base:11 },{ id:'ping-wa',base:38 },{ id:'ping-airtel',base:9 }].forEach(t => {
-        const el = document.getElementById(t.id); if (!el) return;
-        const ms = Math.max(4, Math.round(t.base + (Math.random() * 10 - 5)));
-        const color = ms < 25 ? 'var(--green)' : ms < 50 ? 'var(--yellow)' : 'var(--red)';
-        el.textContent = ms + 'ms'; el.style.color = color;
-        const fill = el.previousElementSibling?.firstElementChild;
-        if (fill) { fill.style.width = Math.min(100, ms * 1.6) + '%'; fill.style.background = color; }
-    });
-}, 4000);
+// Ping monitor — REAL, via backend /api/router/ping/all
+async function refreshPingMonitor() {
+    try {
+        const res  = await apiFetch('/api/router/ping/all');
+        const data = await res.json();
+        if (!data.success) return;
+        data.results.forEach(t => {
+            const el = document.getElementById(t.id); if (!el) return;
+            const alive = t.alive && t.ms !== null;
+            const color = !alive ? 'var(--red)' : t.ms < 25 ? 'var(--green)' : t.ms < 50 ? 'var(--yellow)' : 'var(--red)';
+            el.textContent = alive ? `${t.ms}ms` : 'timeout';
+            el.style.color = color;
+            const fill = el.previousElementSibling?.firstElementChild;
+            if (fill) { fill.style.width = alive ? Math.min(100, t.ms * 1.6) + '%' : '100%'; fill.style.background = color; }
+        });
+    } catch (e) { console.warn('Ping monitor error:', e.message); }
+}
+setInterval(refreshPingMonitor, 8000);
+refreshPingMonitor();
 
 function toggleWifiPassword(band) {
     const input = document.getElementById(`wifi-password-${band}`);
@@ -426,19 +652,28 @@ function toggleWifiPassword(band) {
     input.style.borderColor = input.type === 'text' ? 'var(--cyan)' : 'var(--border)';
 }
 
-function runCustomPing() {
+async function runCustomPing() {
     const target = document.getElementById('custom-ping-target')?.value || '8.8.8.8';
     const rd = document.getElementById('custom-ping-result');
     const ms = document.getElementById('custom-ping-ms');
     const ip = document.getElementById('custom-ping-ip');
     if (rd) rd.style.display = 'block';
     if (ms) { ms.textContent = 'Pinging...'; ms.style.color = 'var(--yellow)'; }
-    setTimeout(() => {
-        const ping = Math.round(12 + Math.random() * 25);
-        if (ms) { ms.textContent = `${ping} ms`; ms.style.color = 'var(--green)'; }
-        if (ip) ip.textContent = '(via 192.168.1.1)';
-        toast(`📡 Ping to ${target}: ${ping}ms`, 'success');
-    }, 700);
+    try {
+        const res  = await apiFetch(`/api/router/ping?host=${encodeURIComponent(target)}`);
+        const data = await res.json();
+        if (data.success && data.alive) {
+            if (ms) { ms.textContent = `${data.ms} ms`; ms.style.color = 'var(--green)'; }
+            if (ip) ip.textContent = `(target: ${data.host})`;
+            toast(`📡 Ping to ${target}: ${data.ms}ms`, 'success');
+        } else {
+            if (ms) { ms.textContent = 'timeout'; ms.style.color = 'var(--red)'; }
+            toast(`❌ ${target} haitikii (timeout)`, 'error');
+        }
+    } catch (e) {
+        if (ms) { ms.textContent = 'error'; ms.style.color = 'var(--red)'; }
+        toast('❌ Ping request imeshindwa', 'error');
+    }
 }
 
 async function refreshSignalMetrics() {
@@ -474,12 +709,86 @@ async function doReboot() {
 function exportTrafficLog()  { toast("📥 Exporting traffic CSV...", "info"); }
 function exportSignalLog()   { toast("📥 Exporting signal log...", "info"); }
 function lockCellID()        { toast("🔒 Cell lock — feature coming soon", "info"); }
-function applyBandLock()     { toast("✅ Band lock applied", "success"); }
-function saveTTL()           { const v = document.getElementById('ttl-value')?.value; if (v) { setText('ttl-current-val', v); const s = document.getElementById('ttl-status'); if (s) s.style.display='block'; toast(`✅ TTL set to ${v}`, 'success'); } }
-function applyIMEIChanger()  { toast("⚠️ IMEI flash — coming soon", "warning"); }
-function runUSSD()           { const c = document.getElementById('ussd-code-input')?.value; if (c) toast(`📡 USSD ${c} — coming soon`, "info"); }
-function saveSettings(band)  { toast(`✅ Wi-Fi ${band} saved (coming soon)`, "info"); }
-function loadWifiSettings()  {}
+async function applyBandLock() {
+    const checked = Array.from(document.querySelectorAll('input[name="freq-band"]:checked')).map(el => el.value);
+    if (!checked.length) { toast('❌ Chagua band angalau moja', 'error'); return; }
+    const lte_band = checked.filter(b => !b.startsWith('N')).join(',');
+    const nr_band  = checked.filter(b => b.startsWith('N')).join(',');
+    try {
+        const res  = await apiFetch('/api/router/band-lock', { method: 'POST', body: JSON.stringify({ lte_band, nr_band }) });
+        const data = await res.json();
+        if (data.success) {
+            const s = document.getElementById('band-lock-status'); if (s) s.style.display = 'block';
+            setText('current-locked-bands', checked.join(', '));
+            toast('✅ Band lock applied', 'success');
+        } else toast(`❌ ${data.error || data.message}`, 'error');
+    } catch (e) { toast('❌ Band lock imeshindwa', 'error'); }
+}
+async function saveTTL() {
+    const v = document.getElementById('ttl-value')?.value;
+    if (!v) { toast('❌ Weka TTL value', 'error'); return; }
+    try {
+        const res  = await apiFetch('/api/router/ttl', { method: 'POST', body: JSON.stringify({ ttl_value: v, enable: true }) });
+        const data = await res.json();
+        if (data.success) {
+            setText('ttl-current-val', v);
+            const s = document.getElementById('ttl-status'); if (s) s.style.display = 'block';
+            toast(`✅ TTL set to ${v}`, 'success');
+        } else toast(`❌ ${data.error || data.message}`, 'error');
+    } catch (e) { toast('❌ TTL save imeshindwa', 'error'); }
+}
+async function applyIMEIChanger() {
+    const imei = document.getElementById('new-imei-input')?.value?.trim();
+    if (!imei || imei.length !== 15 || !/^\d{15}$/.test(imei)) { toast('❌ IMEI lazima iwe tarakimu 15', 'error'); return; }
+    showModal('⚡ Flash IMEI', `Weka IMEI mpya: <b>${imei}</b>? Router itareboot.`, async () => {
+        toast('⏳ Inaweka IMEI mpya...', 'warning');
+        try {
+            const res  = await apiFetch('/api/router/flash-imei', { method: 'POST', body: JSON.stringify({ imei }) });
+            const data = await res.json();
+            if (data.success) toast('✅ IMEI imebadilishwa! Router inareboot...', 'success');
+            else toast(`❌ ${data.error || data.message}`, 'error');
+        } catch (e) { toast('❌ IMEI flash imeshindwa', 'error'); }
+    });
+}
+async function runUSSD() {
+    const code = document.getElementById('ussd-code-input')?.value?.trim();
+    if (!code) { toast('❌ Weka USSD code', 'error'); return; }
+    toast(`📡 Inatuma ${code}...`, 'info');
+    try {
+        const res  = await apiFetch('/api/router/ussd', { method: 'POST', body: JSON.stringify({ code }) });
+        const data = await res.json();
+        if (data.success) toast(`✅ ${data.response || 'USSD imetumwa'}`, 'success');
+        else toast(`❌ ${data.error || data.message}`, 'error');
+    } catch (e) { toast('❌ USSD imeshindwa', 'error'); }
+}
+async function saveSettings(band) {
+    const ssidEl = document.getElementById(`wifi-ssid-${band}`);
+    const pwdEl  = document.getElementById(`wifi-password-${band}`);
+    const ssid = ssidEl?.value?.trim();
+    const pwd  = pwdEl?.value?.trim();
+    if (!ssid) { toast('❌ Weka jina la WiFi (SSID)', 'error'); return; }
+    const body = band === '5g'
+        ? { wlan5g_ssid: ssid, wlan5g_wpapsk: pwd }
+        : { wlan2g_ssid: ssid, wlan2g_wpapsk: pwd };
+    try {
+        const res  = await apiFetch('/api/router/wifi', { method: 'POST', body: JSON.stringify(body) });
+        const data = await res.json();
+        if (data.success) toast(`✅ Wi-Fi ${band.toUpperCase()} imehifadhiwa!`, 'success');
+        else toast(`❌ ${data.error || data.message}`, 'error');
+    } catch (e) { toast('❌ Imeshindwa kuhifadhi Wi-Fi', 'error'); }
+}
+
+async function loadWifiSettings() {
+    try {
+        const res  = await apiFetch('/api/router/wifi');
+        const data = await res.json();
+        if (!data.success) return;
+        const s2 = document.getElementById('wifi-ssid-2g'); if (s2 && data.wlan2g_ssid) s2.value = data.wlan2g_ssid;
+        const p2 = document.getElementById('wifi-password-2g'); if (p2 && data.wlan2g_wpapsk) p2.value = data.wlan2g_wpapsk;
+        const s5 = document.getElementById('wifi-ssid-5g'); if (s5 && data.wlan5g_ssid) s5.value = data.wlan5g_ssid;
+        const p5 = document.getElementById('wifi-password-5g'); if (p5 && data.wlan5g_wpapsk) p5.value = data.wlan5g_wpapsk;
+    } catch (e) { console.warn('Wifi settings load error:', e.message); }
+}
 function toggleTTL(el)       { el.classList.toggle('active'); const c = document.getElementById('ttl-input-container'); if (c) c.style.display = el.classList.contains('active') ? 'block' : 'none'; }
 function toggleBridgeMode(el){ el.classList.toggle('active'); const w = document.getElementById('bridge-warning'); if (w) w.style.display = el.classList.contains('active') ? 'block' : 'none'; }
 function changeNetworkMode(v){ const s = document.getElementById('network-mode-status'); const d = document.getElementById('current-mode-display'); if (s) s.style.display='block'; if (d) d.textContent = document.getElementById('network-mode-select')?.options[document.getElementById('network-mode-select')?.selectedIndex]?.text || v; toast(`📡 Network mode changed`, 'success'); }
@@ -1067,4 +1376,289 @@ function copyApiResponse() {
     navigator.clipboard.writeText(output)
         .then(() => toast('📋 Response imenakiliwa!', 'success'))
         .catch(() => toast('❌ Imeshindwa kunakili', 'error'));
+}
+
+async function runRawCmd() {
+    const cmd       = document.getElementById('raw-cmd-number')?.value?.trim();
+    const method    = document.getElementById('raw-cmd-method')?.value || 'GET';
+    const paramsStr = document.getElementById('raw-cmd-params')?.value?.trim();
+
+    if (!cmd) { toast('❌ Weka cmd number kwanza', 'error'); return; }
+
+    let params = {};
+    if (paramsStr) {
+        try { params = JSON.parse(paramsStr); }
+        catch (e) { toast('❌ Extra Params si JSON sahihi', 'error'); return; }
+    }
+
+    const respEl   = document.getElementById('raw-cmd-response');
+    const outputEl = document.getElementById('raw-cmd-output');
+    const timeEl   = document.getElementById('raw-cmd-time');
+
+    if (respEl) respEl.style.display = 'block';
+    if (outputEl) { outputEl.textContent = `⏳ Inatuma cmd ${cmd}...`; outputEl.style.borderColor = 'var(--muted)'; }
+
+    const startTime = Date.now();
+    try {
+        const res = await apiFetch('/api/router/raw', {
+            method: 'POST',
+            body: JSON.stringify({ cmd: Number(cmd), method, params }),
+        });
+        const elapsed = Date.now() - startTime;
+        const data = await res.json();
+        const pretty = JSON.stringify(data, null, 2);
+
+        const isRecognized = data?.cmd !== -1;
+        const color = res.ok && isRecognized ? 'var(--green)' : !isRecognized ? 'var(--yellow)' : 'var(--red)';
+
+        if (timeEl) timeEl.textContent = `${elapsed}ms${!isRecognized ? ' · cmd:-1 (haitambuliki)' : ''}`;
+        if (outputEl) { outputEl.textContent = pretty; outputEl.style.borderColor = color; }
+    } catch (err) {
+        const elapsed = Date.now() - startTime;
+        if (timeEl) timeEl.textContent = `${elapsed}ms`;
+        if (outputEl) { outputEl.textContent = `Error: ${err.message}`; outputEl.style.borderColor = 'var(--red)'; }
+    }
+}
+
+function copyRawCmdResponse() {
+    const output = document.getElementById('raw-cmd-output')?.textContent;
+    if (!output) return;
+    navigator.clipboard.writeText(output)
+        .then(() => toast('📋 Response imenakiliwa!', 'success'))
+        .catch(() => toast('❌ Imeshindwa kunakili', 'error'));
+}
+
+// ═══════════════════════════════════════════════════════════════
+// 🧠 AI & AGENTS
+// ═══════════════════════════════════════════════════════════════
+
+let aiConversation = [];       // full internal message history sent back each turn
+let aiSelectedProvider = null;
+let aiPendingConfirmToken = null;
+
+const AI_TOOL_LABELS = {
+    get_network_status:   '📡 Kuangalia hali ya mtandao',
+    get_signal_strength:  '📶 Kuangalia signal',
+    get_connected_devices:'📱 Kuangalia vifaa vilivyounganishwa',
+    get_data_quota:       '📊 Kuangalia data quota',
+    ping_host:            '🌐 Kupiga ping',
+    block_device:         '🚫 Ku-block kifaa',
+    unblock_device:       '✅ Ku-unblock kifaa',
+    reboot_router:        '🔄 Ku-reboot router',
+    set_band_lock:        '📡 Kubadilisha band lock',
+    send_ussd:            '📟 Kutuma USSD',
+    send_sms:             '💬 Kutuma SMS',
+    set_network_mode:     '📶 Kubadilisha network mode',
+};
+
+function aiToolLabel(name, args) {
+    const base = AI_TOOL_LABELS[name] || name;
+    const argStr = args && Object.keys(args).length ? ` (${Object.entries(args).map(([k,v]) => `${k}: ${v}`).join(', ')})` : '';
+    return base + argStr;
+}
+
+async function loadAISettings() {
+    try {
+        const res  = await apiFetch('/api/ai/settings');
+        const data = await res.json();
+        if (!data.success) return;
+
+        document.querySelectorAll('.ai-provider-card').forEach(c => c.classList.remove('active'));
+
+        if (data.provider) {
+            aiSelectedProvider = data.provider;
+            const card = document.querySelector(`.ai-provider-card[data-provider="${data.provider}"]`);
+            if (card) card.classList.add('active');
+            document.getElementById('ai-provider-config').style.display = 'block';
+            document.getElementById('ai-model-input').value = data.model || card?.dataset.model || '';
+            document.getElementById('ai-api-key').placeholder = data.hasKey ? `Imewekwa: ${data.maskedKey}` : 'Weka API key yako';
+        }
+
+        const statusEl = document.getElementById('ai-current-status');
+        if (statusEl) {
+            statusEl.textContent = data.provider
+                ? `${data.hasKey ? '🟢' : '🟡'} ${data.provider} · ${data.model || ''}`
+                : '⚪ Hakuna provider iliyowekwa';
+        }
+    } catch (e) { console.warn('AI settings load error:', e.message); }
+}
+
+function selectAIProvider(provider) {
+    aiSelectedProvider = provider;
+    document.querySelectorAll('.ai-provider-card').forEach(c => c.classList.remove('active'));
+    const card = document.querySelector(`.ai-provider-card[data-provider="${provider}"]`);
+    if (card) card.classList.add('active');
+    document.getElementById('ai-provider-config').style.display = 'block';
+    document.getElementById('ai-model-input').value = card?.dataset.model || '';
+    document.getElementById('ai-api-key').value = '';
+    document.getElementById('ai-api-key').placeholder = 'Weka API key yako';
+    document.getElementById('ai-test-result').textContent = '';
+}
+
+async function saveAISettings() {
+    if (!aiSelectedProvider) { toast('❌ Chagua provider kwanza', 'error'); return; }
+    const apiKey = document.getElementById('ai-api-key')?.value?.trim();
+    const model  = document.getElementById('ai-model-input')?.value?.trim();
+    try {
+        const res  = await apiFetch('/api/ai/settings', {
+            method: 'POST',
+            body: JSON.stringify({ provider: aiSelectedProvider, apiKey: apiKey || undefined, model }),
+        });
+        const data = await res.json();
+        if (data.success) {
+            toast('✅ Mipangilio ya AI imehifadhiwa', 'success');
+            loadAISettings();
+        } else toast(`❌ ${data.error}`, 'error');
+    } catch (e) { toast('❌ Imeshindwa kuhifadhi', 'error'); }
+}
+
+async function testAIConnection() {
+    const resultEl = document.getElementById('ai-test-result');
+    if (resultEl) { resultEl.textContent = '⏳ Inajaribu...'; resultEl.style.color = 'var(--muted)'; }
+    try {
+        const res  = await apiFetch('/api/ai/test', { method: 'POST' });
+        const data = await res.json();
+        if (data.success) {
+            if (resultEl) { resultEl.textContent = '✅ Muunganisho umefanikiwa!'; resultEl.style.color = 'var(--green)'; }
+            toast('✅ API key inafanya kazi!', 'success');
+        } else {
+            if (resultEl) { resultEl.textContent = `❌ ${data.error}`; resultEl.style.color = 'var(--red)'; }
+        }
+    } catch (e) {
+        if (resultEl) { resultEl.textContent = '❌ Muunganisho umeshindwa'; resultEl.style.color = 'var(--red)'; }
+    }
+}
+
+function appendAIChatBubble(role, text, isPending = false) {
+    const container = document.getElementById('ai-chat-messages');
+    if (!container) return null;
+    const div = document.createElement('div');
+    div.className = role === 'user' ? 'ai-message ai-message-user' : 'ai-message';
+    div.innerHTML = role === 'user'
+        ? `<span class="ai-label" style="color:var(--cyan)">👤 Wewe</span><div class="ai-text">${escapeHtml(text)}</div>`
+        : `<span class="ai-label">🧠 NetControl AI</span><div class="ai-text">${isPending ? '⏳ Inafikiri...' : escapeHtml(text)}</div>`;
+    container.appendChild(div);
+    container.scrollTop = container.scrollHeight;
+    return div;
+}
+
+function escapeHtml(str) {
+    const d = document.createElement('div');
+    d.textContent = str;
+    return d.innerHTML;
+}
+
+function appendActionLogEntry(name, args, status) {
+    const log = document.getElementById('ai-action-log');
+    if (!log) return;
+    const placeholder = log.querySelector('div[style*="Hakuna vitendo"]');
+    if (placeholder) placeholder.remove();
+
+    const item = document.createElement('div');
+    item.className = `ai-action-log-item ${status === 'denied' ? 'denied' : status === 'pending' ? 'pending' : ''}`;
+    const time = new Date().toLocaleTimeString('en-TZ', { hour12: false });
+    const statusIcon = status === 'denied' ? '❌ Imekataliwa' : status === 'pending' ? '⏳ Inasubiri idhini' : '✅ Imekamilika';
+    item.innerHTML = `<span>${aiToolLabel(name, args)}</span><span style="color:var(--muted)">${time} · ${statusIcon}</span>`;
+    log.prepend(item);
+}
+
+async function sendAIChatMessage() {
+    const input = document.getElementById('ai-chat-input');
+    const message = input?.value?.trim();
+    if (!message) return;
+    input.value = '';
+
+    appendAIChatBubble('user', message);
+    const thinkingBubble = appendAIChatBubble('assistant', '', true);
+
+    try {
+        const res  = await apiFetch('/api/ai/chat', {
+            method: 'POST',
+            body: JSON.stringify({ message, messages: aiConversation }),
+        });
+        const data = await res.json();
+        thinkingBubble.remove();
+
+        if (!data.success) {
+            appendAIChatBubble('assistant', `❌ ${data.error}`);
+            return;
+        }
+
+        aiConversation = data.messages || aiConversation;
+        handleAIChatResult(data);
+    } catch (e) {
+        thinkingBubble.remove();
+        appendAIChatBubble('assistant', `❌ Hitilafu: ${e.message}`);
+    }
+}
+
+function handleAIChatResult(data) {
+    if (data.needsConfirmation) {
+        aiPendingConfirmToken = data.confirmToken;
+        renderPendingActionCard(data.pendingAction);
+    } else {
+        appendAIChatBubble('assistant', data.reply || '(hakuna jibu)');
+    }
+}
+
+function renderPendingActionCard(action) {
+    const container = document.getElementById('ai-chat-messages');
+    if (!container) return;
+    const div = document.createElement('div');
+    div.className = 'ai-message';
+    div.style.borderColor = 'var(--yellow)';
+    div.id = 'ai-pending-action-card';
+    div.innerHTML = `
+        <span class="ai-label" style="color:var(--yellow)">⚠️ AI Inaomba Idhini</span>
+        <div class="ai-text">AI inataka kufanya: <strong>${aiToolLabel(action.name, action.arguments)}</strong></div>
+        <div style="margin-top:8px;display:flex;gap:6px;">
+            <button class="btn btn-success" style="font-size:11px;padding:3px 12px;" onclick="confirmPendingAIAction(true)">✅ Ruhusu</button>
+            <button class="btn btn-ghost" style="font-size:11px;padding:3px 12px;" onclick="confirmPendingAIAction(false)">🚫 Kataa</button>
+        </div>`;
+    container.appendChild(div);
+    container.scrollTop = container.scrollHeight;
+}
+
+async function confirmPendingAIAction(approve) {
+    const card = document.getElementById('ai-pending-action-card');
+    const token = aiPendingConfirmToken;
+    if (!token) return;
+    aiPendingConfirmToken = null;
+
+    let actionName = null;
+    if (card) {
+        actionName = card.querySelector('.ai-text strong')?.textContent || '';
+        card.remove();
+    }
+    appendActionLogEntry(actionName || 'action', {}, approve ? 'done' : 'denied');
+
+    const thinkingBubble = appendAIChatBubble('assistant', '', true);
+    try {
+        const res  = await apiFetch('/api/ai/confirm-action', {
+            method: 'POST',
+            body: JSON.stringify({ confirmToken: token, approve }),
+        });
+        const data = await res.json();
+        thinkingBubble.remove();
+        if (!data.success) { appendAIChatBubble('assistant', `❌ ${data.error}`); return; }
+        aiConversation = data.messages || aiConversation;
+        handleAIChatResult(data);
+    } catch (e) {
+        thinkingBubble.remove();
+        appendAIChatBubble('assistant', `❌ Hitilafu: ${e.message}`);
+    }
+}
+
+function quickAIPrompt(text) {
+    const input = document.getElementById('ai-chat-input');
+    if (input) { input.value = text; sendAIChatMessage(); }
+}
+
+function clearAIChat() {
+    aiConversation = [];
+    aiPendingConfirmToken = null;
+    const container = document.getElementById('ai-chat-messages');
+    if (container) {
+        container.innerHTML = `<div class="ai-message"><span class="ai-label">🧠 NetControl AI</span><div class="ai-text">Mazungumzo yamefutwa. Nawezaje kukusaidia?</div></div>`;
+    }
 }

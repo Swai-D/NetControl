@@ -10,6 +10,7 @@ const cookieParser = require('cookie-parser');
 const { requireAuth, handleLogin, handleLogout, handleStatus } = require('./src/middleware/dashboardAuth');
 const routerRoutes  = require('./src/routes/router.routes');
 const voucherRoutes = require('./src/routes/vouchers.routes');
+const aiRoutes      = require('./src/routes/ai.routes');
 const { router: developerRoutes, logRequest } = require('./src/routes/developer.routes');
 
 const app  = express();
@@ -41,6 +42,7 @@ app.get('/health', (_req, res) => res.json({ status: 'ok', time: new Date() }));
 app.use('/api/router',    requireAuth, routerRoutes);
 app.use('/api/developer', requireAuth, developerRoutes);
 app.use('/api/vouchers',  requireAuth, voucherRoutes);
+app.use('/api/ai',        requireAuth, aiRoutes);
 
 app.get('/api/sessions', requireAuth, (req, res, next) => {
   req.url = '/sessions'; voucherRoutes(req, res, next);
