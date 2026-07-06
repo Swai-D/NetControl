@@ -168,9 +168,11 @@ function startTelemetryPolling() {
     // Load hotspot data once after login
     loadHotspotVouchers();
     loadHotspotSessions();
+    loadCaptiveModeStatus();
     loadDeviceExtras();
     loadDataQuota();
     loadGeolocation();
+    loadDeviceInfo();
     initTrafficChart();
     if (statsInterval) clearInterval(statsInterval);
     fetchAllData();
@@ -248,6 +250,29 @@ function updateStatusUI(d) {
     // Operator & network mode
     setText('sim-operator',         d.network_operator || '—');
     setText('network-mode-display', d.network_type_str || '—');
+
+    // PCI lock status — real, from cmd 113's pci_enable field
+    const pciLockEl = document.getElementById('locked-pci-display');
+    if (pciLockEl) {
+        const pciLocked = d.pci_enable === '1';
+        pciLockEl.textContent = pciLocked ? 'ON' : 'OFF';
+        pciLockEl.style.color = pciLocked ? 'var(--purple)' : 'var(--muted)';
+    }
+
+    // WiFi radio on/off — real, from cmd 113's wlan2g_switch / wlan5g_switch
+    setText('wifi24g-radio-status', d.wlan2g_switch === '1' ? '🟢 ON' : '🔴 OFF');
+    setText('wifi5g-radio-status',  d.wlan5g_switch === '1' ? '🟢 ON' : '🔴 OFF');
+
+    // System toggles panel — real status from cmd 113
+    setText('status-flightmode', d.flightMode === '1' ? '🔴 Imewashwa (hakuna signal)' : '🟢 Imezimwa (kawaida)');
+    setText('status-mesh', d.meshEnable === '1' ? `🟢 Imewashwa (agent: ${d.mesh_agent || '—'})` : '⚪ Haijawashwa');
+    // VoLTE status code — meaning of each number not confirmed, showing raw value honestly
+    setText('status-volte', d.volteStatus !== undefined ? `Status code: ${d.volteStatus} (maana halisi haijathibitishwa)` : '—');
+
+    const dataToggle = document.getElementById('toggle-data-switch');
+    if (dataToggle) dataToggle.classList.toggle('on', d.data_switch === '1');
+    const smsToggle = document.getElementById('toggle-sms-switch');
+    if (smsToggle) smsToggle.classList.toggle('on', d.sms_sw === '1');
 
     // Uptime: convert seconds → hours & minutes
     const secs = parseInt(d.uptime || 0);
@@ -337,11 +362,11 @@ function updateSignalUI(d) {
     setHTML('today-usage', `${rxGB} <span class="stat-unit">GB</span>`);
     // remaining-data sasa inatoka loadDataQuota() (cmd 337 halisi), sio hardcoded 100GB tena
 
-    // Live rates: netWanRxRate/TxRate are bytes/s from router → convert to Mbps
-    const dlMbps = ((parseInt(d.netWanRxRate || 0) * 8) / 1e6).toFixed(2);
-    const ulMbps = ((parseInt(d.netWanTxRate || 0) * 8) / 1e6).toFixed(2);
-    setHTML('dl-speed', `${dlMbps}<span class="stat-unit">Mbps</span>`);
-    setHTML('ul-speed', `${ulMbps}<span class="stat-unit">Mbps</span>`);
+    // Live rates — byte-delta method (calcSpeed), more reliable than the
+    // router's own netWanRxRate/TxRate fields which read unrealistically low
+    const speed = calcSpeed(rxBytes2, txBytes2);
+    setHTML('dl-speed', `${speed.dl}<span class="stat-unit">Mbps</span>`);
+    setHTML('ul-speed', `${speed.ul}<span class="stat-unit">Mbps</span>`);
 
     // IMEI display
     setText('current-imei-display', d.module_imei || '—');
@@ -591,6 +616,7 @@ function switchPanel(id) {
     if (id === 'developer') setTimeout(() => loadDeveloperPanel(), 100);
     if (id === 'wificonfig') loadWifiSettings();
     if (id === 'ai') loadAISettings();
+    if (id === 'dmz') loadDMZStatus();
 }
 
 // Clock
@@ -616,14 +642,105 @@ async function loadWeather() {
 loadWeather();
 setInterval(loadWeather, 900000); // kila dakika 15 — hali ya hewa haibadiliki haraka
 
-// CPU/RAM simulated (router haitoi hii data)
-setInterval(() => {
-    const cpu = Math.round(15 + Math.random() * 20);
-    const ram = Math.round(45 + Math.random() * 10);
-    const tmp = Math.round(45 + Math.random() * 8);
-    setText('cpu-percent', cpu + '%'); setWidth('cpu-progress', cpu); setText('cpu-temp', tmp + '°C');
-    setText('ram-percent', ram + '%'); setWidth('ram-progress', ram); setText('ram-used', Math.round((ram / 100) * 256));
-}, 8000);
+// CPU/RAM/Temperature — REAL, cmd 207. Confirmed live: cpu_usage and
+// device_temperature are direct current values (no parsing needed), and
+// RAM DOES exist here (memory field + explicit memoryFree) — earlier
+// assumption that RAM was unavailable was wrong, just the wrong cmd.
+async function loadSystemResources() {
+    try {
+        const res  = await apiFetch('/api/router/system/resources');
+        const data = await res.json();
+        if (!data.success) return;
+
+        if (data.cpu_usage !== undefined) {
+            const cpuNum = parseFloat(data.cpu_usage);
+            setText('cpu-percent', cpuNum.toFixed(0) + '%'); setWidth('cpu-progress', cpuNum);
+        }
+        if (data.device_temperature !== undefined) {
+            setText('cpu-temp', parseFloat(data.device_temperature).toFixed(0) + '°C');
+        }
+
+        // memory: "total kB, ?, ?, ?" — total is first value; memoryFree is explicit
+        if (data.memory && data.memoryFree) {
+            const totalKB = parseFloat(data.memory.split(',')[0]);
+            const freeKB  = parseFloat(data.memoryFree);
+            const usedKB  = totalKB - freeKB;
+            const ramPct  = Math.round((usedKB / totalKB) * 100);
+            setText('ram-percent', ramPct + '%'); setWidth('ram-progress', ramPct);
+            setText('ram-used', Math.round(usedKB / 1024)); setText('ram-total', Math.round(totalKB / 1024));
+        }
+    } catch (e) { console.warn('System resources load error:', e.message); }
+}
+setInterval(loadSystemResources, 15000);
+
+// Device info (real: model, MAC, IMEI, IMSI) — cmd 80
+async function loadDeviceInfo() {
+    try {
+        const res  = await apiFetch('/api/router/device-info');
+        const data = await res.json();
+        if (!data.success) return;
+        setText('settings-model', data.real_device || data.board_type || '—');
+        setText('settings-firmware', data.real_fwversion || data.displayedVersion || '—');
+        setText('settings-hwversion', data.hwversion || '—');
+        setText('settings-mac', data.wifiMac || data.wan_mac || '—');
+        setText('settings-imei', data.module_imei || '—');
+        setText('settings-serial', data.device_sn || data.module_sn || '—');
+        setText('settings-imsi', data.IMSI || '—');
+        setText('settings-iccid', data.ICCID || '—');
+        setText('settings-builddate', data.build_date || '—');
+    } catch (e) { console.warn('Device info load error:', e.message); }
+}
+
+async function checkFirmware() {
+    toast('🔍 Inaangalia sasisho...', 'info');
+    try {
+        const res  = await apiFetch('/api/router/firmware-check');
+        const data = await res.json();
+        if (data.success) {
+            toast(data.message || '✅ Umefuata sasisho la hivi karibuni', 'success');
+        } else toast(`❌ ${data.error}`, 'error');
+    } catch (e) { toast('❌ Imeshindwa kuangalia sasisho', 'error'); }
+}
+
+async function factoryReset() {
+    showModal('⚠️ Factory Reset', 'HII ITAFUTA MIPANGILIO YOTE ya router na kuirudisha kwenye hali ya kiwandani. Huwezi kurudisha nyuma. Una uhakika kabisa?', async () => {
+        toast('⏳ Inarudisha router kwenye hali ya kiwandani...', 'warning');
+        try {
+            const res  = await apiFetch('/api/router/factory-reset', { method: 'POST' });
+            const data = await res.json();
+            if (data.success) toast('✅ Factory reset imeanza — router itareboot.', 'success');
+            else toast(`❌ ${data.error || data.message}`, 'error');
+        } catch (e) { toast('❌ Factory reset imeshindwa', 'error'); }
+    });
+}
+
+function addUser() { toast('⚠️ Multi-user bado si feature halisi — angalia note kwenye panel hii.', 'warning'); }
+function removeUser() { toast('⚠️ Multi-user bado si feature halisi — angalia note kwenye panel hii.', 'warning'); }
+function toggleEl(el) { el.classList.toggle('on'); }
+
+async function toggleDataSwitch() {
+    const el = document.getElementById('toggle-data-switch');
+    const willEnable = !el.classList.contains('on');
+    showModal('📶 Mobile Data', `${willEnable ? 'Washa' : 'Zima'} mobile data? Hii itaathiri muunganisho wa WAN/internet.`, async () => {
+        try {
+            const res  = await apiFetch('/api/router/data-switch', { method: 'POST', body: JSON.stringify({ enable: willEnable }) });
+            const data = await res.json();
+            if (data.success) { el.classList.toggle('on', willEnable); toast(`✅ Mobile data ${willEnable ? 'imewashwa' : 'imezimwa'}`, 'success'); }
+            else toast(`❌ ${data.error || data.message}`, 'error');
+        } catch (e) { toast('❌ Imeshindwa', 'error'); }
+    });
+}
+
+async function toggleSmsSwitch() {
+    const el = document.getElementById('toggle-sms-switch');
+    const willEnable = !el.classList.contains('on');
+    try {
+        const res  = await apiFetch('/api/router/sms-switch', { method: 'POST', body: JSON.stringify({ enable: willEnable }) });
+        const data = await res.json();
+        if (data.success) { el.classList.toggle('on', willEnable); toast(`✅ SMS feature ${willEnable ? 'imewashwa' : 'imezimwa'}`, 'success'); }
+        else toast(`❌ ${data.error || data.message}`, 'error');
+    } catch (e) { toast('❌ Imeshindwa', 'error'); }
+}
 
 // Ping monitor — REAL, via backend /api/router/ping/all
 async function refreshPingMonitor() {
@@ -692,75 +809,13 @@ async function doSpeedtest() {
         const ul   = (Math.random() * 20 + 5).toFixed(1);
         const ping = Math.round(Math.random() * 30 + 5);
         setText('dl-gauge-val', dl); setText('ul-gauge-val', ul); setText('ping-val', ping);
-        setHTML('dl-speed', `${dl}<span class="stat-unit">Mbps</span>`);
-        setHTML('ul-speed', `${ul}<span class="stat-unit">Mbps</span>`);
         toast(`✅ DL: ${dl}Mbps · UL: ${ul}Mbps · Ping: ${ping}ms`, 'success');
     }, 3000);
-}
-
-async function doReboot() {
-    showModal('🔄 Reboot Router', 'Je, una uhakika? Itakatisha mawasiliano yote kwa sekunde ~45.', async () => {
-        toast("🔄 Rebooting...", "warning");
-        try { await apiFetch('/api/router/reboot', { method: "POST" }); } catch (e) {}
-        setTimeout(() => toast("✅ Router is back online!", "success"), 45000);
-    });
 }
 
 function exportTrafficLog()  { toast("📥 Exporting traffic CSV...", "info"); }
 function exportSignalLog()   { toast("📥 Exporting signal log...", "info"); }
 function lockCellID()        { toast("🔒 Cell lock — feature coming soon", "info"); }
-async function applyBandLock() {
-    const checked = Array.from(document.querySelectorAll('input[name="freq-band"]:checked')).map(el => el.value);
-    if (!checked.length) { toast('❌ Chagua band angalau moja', 'error'); return; }
-    const lte_band = checked.filter(b => !b.startsWith('N')).join(',');
-    const nr_band  = checked.filter(b => b.startsWith('N')).join(',');
-    try {
-        const res  = await apiFetch('/api/router/band-lock', { method: 'POST', body: JSON.stringify({ lte_band, nr_band }) });
-        const data = await res.json();
-        if (data.success) {
-            const s = document.getElementById('band-lock-status'); if (s) s.style.display = 'block';
-            setText('current-locked-bands', checked.join(', '));
-            toast('✅ Band lock applied', 'success');
-        } else toast(`❌ ${data.error || data.message}`, 'error');
-    } catch (e) { toast('❌ Band lock imeshindwa', 'error'); }
-}
-async function saveTTL() {
-    const v = document.getElementById('ttl-value')?.value;
-    if (!v) { toast('❌ Weka TTL value', 'error'); return; }
-    try {
-        const res  = await apiFetch('/api/router/ttl', { method: 'POST', body: JSON.stringify({ ttl_value: v, enable: true }) });
-        const data = await res.json();
-        if (data.success) {
-            setText('ttl-current-val', v);
-            const s = document.getElementById('ttl-status'); if (s) s.style.display = 'block';
-            toast(`✅ TTL set to ${v}`, 'success');
-        } else toast(`❌ ${data.error || data.message}`, 'error');
-    } catch (e) { toast('❌ TTL save imeshindwa', 'error'); }
-}
-async function applyIMEIChanger() {
-    const imei = document.getElementById('new-imei-input')?.value?.trim();
-    if (!imei || imei.length !== 15 || !/^\d{15}$/.test(imei)) { toast('❌ IMEI lazima iwe tarakimu 15', 'error'); return; }
-    showModal('⚡ Flash IMEI', `Weka IMEI mpya: <b>${imei}</b>? Router itareboot.`, async () => {
-        toast('⏳ Inaweka IMEI mpya...', 'warning');
-        try {
-            const res  = await apiFetch('/api/router/flash-imei', { method: 'POST', body: JSON.stringify({ imei }) });
-            const data = await res.json();
-            if (data.success) toast('✅ IMEI imebadilishwa! Router inareboot...', 'success');
-            else toast(`❌ ${data.error || data.message}`, 'error');
-        } catch (e) { toast('❌ IMEI flash imeshindwa', 'error'); }
-    });
-}
-async function runUSSD() {
-    const code = document.getElementById('ussd-code-input')?.value?.trim();
-    if (!code) { toast('❌ Weka USSD code', 'error'); return; }
-    toast(`📡 Inatuma ${code}...`, 'info');
-    try {
-        const res  = await apiFetch('/api/router/ussd', { method: 'POST', body: JSON.stringify({ code }) });
-        const data = await res.json();
-        if (data.success) toast(`✅ ${data.response || 'USSD imetumwa'}`, 'success');
-        else toast(`❌ ${data.error || data.message}`, 'error');
-    } catch (e) { toast('❌ USSD imeshindwa', 'error'); }
-}
 async function saveSettings(band) {
     const ssidEl = document.getElementById(`wifi-ssid-${band}`);
     const pwdEl  = document.getElementById(`wifi-password-${band}`);
@@ -788,6 +843,42 @@ async function loadWifiSettings() {
         const s5 = document.getElementById('wifi-ssid-5g'); if (s5 && data.wlan5g_ssid) s5.value = data.wlan5g_ssid;
         const p5 = document.getElementById('wifi-password-5g'); if (p5 && data.wlan5g_wpapsk) p5.value = data.wlan5g_wpapsk;
     } catch (e) { console.warn('Wifi settings load error:', e.message); }
+
+    // Firewall / DDoS real state (cmd 10 / 275)
+    try {
+        const [fwRes, ddosRes] = await Promise.all([
+            apiFetch('/api/router/firewall'),
+            apiFetch('/api/router/ddos-protection'),
+        ]);
+        const fwData = await fwRes.json();
+        const ddosData = await ddosRes.json();
+        const fwEl = document.getElementById('toggle-firewall');
+        const ddosEl = document.getElementById('toggle-ddos');
+        if (fwEl) fwEl.classList.toggle('on', fwData.firewall_enable === '1');
+        if (ddosEl) ddosEl.classList.toggle('on', ddosData.ddos_enable === '1');
+    } catch (e) { console.warn('Firewall/DDoS status load error:', e.message); }
+}
+
+async function toggleFirewall() {
+    const el = document.getElementById('toggle-firewall');
+    const willEnable = !el.classList.contains('on');
+    try {
+        const res  = await apiFetch('/api/router/firewall', { method: 'POST', body: JSON.stringify({ enable: willEnable }) });
+        const data = await res.json();
+        if (data.success) { el.classList.toggle('on', willEnable); toast(`✅ Firewall ${willEnable ? 'imewashwa' : 'imezimwa'}`, 'success'); }
+        else toast(`❌ ${data.error || data.message}`, 'error');
+    } catch (e) { toast('❌ Imeshindwa', 'error'); }
+}
+
+async function toggleDDoS() {
+    const el = document.getElementById('toggle-ddos');
+    const willEnable = !el.classList.contains('on');
+    try {
+        const res  = await apiFetch('/api/router/ddos-protection', { method: 'POST', body: JSON.stringify({ enable: willEnable }) });
+        const data = await res.json();
+        if (data.success) { el.classList.toggle('on', willEnable); toast(`✅ DDoS Protection ${willEnable ? 'imewashwa' : 'imezimwa'}`, 'success'); }
+        else toast(`❌ ${data.error || data.message}`, 'error');
+    } catch (e) { toast('❌ Imeshindwa', 'error'); }
 }
 function toggleTTL(el)       { el.classList.toggle('active'); const c = document.getElementById('ttl-input-container'); if (c) c.style.display = el.classList.contains('active') ? 'block' : 'none'; }
 function toggleBridgeMode(el){ el.classList.toggle('active'); const w = document.getElementById('bridge-warning'); if (w) w.style.display = el.classList.contains('active') ? 'block' : 'none'; }
@@ -802,7 +893,7 @@ function filterDevices()     { const q = (document.getElementById('device-search
 let vouchersCache = [], sessionsCache = [];
 
 async function loadHotspotVouchers() {
-    try { const r = await apiFetch('/api/vouchers'); const j = await r.json(); if (j.success) { vouchersCache = j.vouchers || []; renderVouchers(vouchersCache); } } catch (e) {}
+    try { const r = await apiFetch('/api/vouchers'); const j = await r.json(); if (j.success) { vouchersCache = j.vouchers || []; renderVouchers(vouchersCache); updateHotspotStats(); } } catch (e) {}
 }
 async function loadHotspotSessions() {
     try { const r = await apiFetch('/api/sessions'); const j = await r.json(); if (j.success) { sessionsCache = j.sessions || []; renderSessions(sessionsCache); } } catch (e) {}
@@ -889,6 +980,157 @@ function filterVouchers(status) {
     renderVouchers(f);
 }
 
+function refreshVouchers() {
+    loadHotspotVouchers();
+    toast('✅ Vouchers zimesasishwa', 'success');
+}
+
+function refreshSessions() {
+    loadHotspotSessions();
+    toast('✅ Sessions zimesasishwa', 'success');
+}
+
+function exportVouchers() {
+    if (!vouchersCache.length) { toast('ℹ️ Hakuna vouchers za ku-export', 'info'); return; }
+    const header = 'Code,Plan,Price,Status,Created,Expires,Used By\n';
+    const rows = vouchersCache.map(v =>
+        `${v.code},${v.plan_name},${v.price},${v.status},${new Date(v.created_at).toLocaleDateString()},${v.expires_at ? new Date(v.expires_at).toLocaleDateString() : ''},${v.used_by || ''}`
+    ).join('\n');
+    const blob = new Blob([header + rows], { type: 'text/csv' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = `netcontrol-vouchers-${new Date().toISOString().slice(0,10)}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+    toast('📥 CSV imepakuliwa', 'success');
+}
+
+function terminateAllSessions() {
+    if (!sessionsCache.length) { toast('ℹ️ Hakuna active sessions', 'info'); return; }
+    showModal('⛔ Terminate All Sessions', `Mtoe vifaa vyote vilivyounganishwa (${sessionsCache.length})? Hii itasitisha muunganisho wao wote sasa hivi.`, async () => {
+        toast(`⏳ Inasitisha sessions ${sessionsCache.length}...`, 'warning');
+        for (const s of [...sessionsCache]) {
+            try { await apiFetch('/api/sessions/terminate', { method: 'POST', body: JSON.stringify({ mac_address: s.mac_address }) }); } catch (e) {}
+        }
+        toast('✅ Sessions zote zimesitishwa', 'success');
+        loadHotspotSessions();
+        loadHotspotVouchers();
+    });
+}
+
+function useCustomPlan() {
+    const price = parseInt(document.getElementById('custom-price')?.value);
+    const days  = parseFloat(document.getElementById('custom-duration')?.value);
+    const name  = document.getElementById('custom-plan-name')?.value?.trim();
+    if (!price || !days) { toast('❌ Weka price na duration', 'error'); return; }
+    const qty = parseInt(document.getElementById('voucher-quantity')?.value) || 1;
+
+    toast(`⏳ Inatengeneza vouchers ${qty} za custom plan...`, 'info');
+    apiFetch('/api/vouchers/generate', {
+        method: 'POST',
+        body: JSON.stringify({ plan_name: name || `TSh ${price} - ${days} Days`, price, duration_hours: Math.round(days * 24), quantity: qty }),
+    }).then(r => r.json()).then(j => {
+        if (j.success) {
+            vouchersCache = j.vouchers || [];
+            renderVouchers(vouchersCache);
+            showPrintPreview(vouchersCache.slice(-qty));
+            toast(`✅ ${qty} custom vouchers zimetengenezwa!`, 'success');
+        } else toast(`❌ ${j.error}`, 'error');
+    }).catch(() => toast('❌ Imeshindwa', 'error'));
+}
+
+// Real stats — replaces hardcoded 247 / 23 / 5 / TSh 8,500 placeholders
+function updateHotspotStats() {
+    const today = new Date().toDateString();
+    const usedToday = vouchersCache.filter(v => v.status === 'active' && new Date(v.created_at).toDateString() === today).length;
+    const expiringSoon = vouchersCache.filter(v => {
+        if (!v.expires_at) return false;
+        const hoursLeft = (new Date(v.expires_at) - Date.now()) / 3600000;
+        return hoursLeft > 0 && hoursLeft <= 24;
+    }).length;
+    const totalRevenue = vouchersCache.filter(v => v.status !== 'unused').reduce((sum, v) => sum + (v.price || 0), 0);
+    const activeCount = vouchersCache.filter(v => v.status === 'active').length;
+
+    setText('used-today-count', usedToday);
+    setText('expiring-soon-count', expiringSoon);
+    setText('total-revenue-count', `TSh ${totalRevenue.toLocaleString()}`);
+    setText('active-vouchers', activeCount);
+    setText('total-revenue', `TSh ${totalRevenue.toLocaleString()}`);
+    setText('online-devices-count', sessionsCache.length);
+}
+
+// ── Captive Portal Enforcement (real, safety-gated) ──────────────
+async function loadCaptiveModeStatus() {
+    try {
+        const res  = await apiFetch('/api/vouchers/captive-mode');
+        const data = await res.json();
+        if (!data.success) return;
+        const toggle = document.getElementById('toggle-captive');
+        const statusText = document.getElementById('captive-status-text');
+        if (toggle) toggle.classList.toggle('on', data.enabled);
+        if (statusText) statusText.textContent = data.enabled
+            ? '⚠️ IMEWASHWA — mtandao umefungwa, voucher inahitajika'
+            : 'Imezimwa — mtandao ni wazi kwa sasa';
+        renderAlwaysAllowedList(data.alwaysAllowed || []);
+    } catch (e) { console.warn('Captive mode status load error:', e.message); }
+}
+
+function renderAlwaysAllowedList(macs) {
+    const container = document.getElementById('always-allowed-list');
+    if (!container) return;
+    if (!macs.length) { container.innerHTML = `<span style="font-size:11px;color:var(--muted)">Hakuna vifaa vya "always allowed" bado</span>`; return; }
+    container.innerHTML = macs.map(mac => `
+        <span class="badge badge-cyan" style="display:inline-flex;align-items:center;gap:6px;font-family:var(--mono);">
+            ${mac} <span style="cursor:pointer;color:var(--red);" onclick="removeAlwaysAllowedMac('${mac}')">✕</span>
+        </span>`).join('');
+}
+
+async function addAlwaysAllowedMac() {
+    const input = document.getElementById('always-allow-mac');
+    const mac = input?.value?.trim();
+    if (!mac || !/^([0-9a-f]{2}:){5}[0-9a-f]{2}$/i.test(mac)) { toast('❌ Weka MAC address sahihi (aa:bb:cc:dd:ee:ff)', 'error'); return; }
+    try {
+        const res  = await apiFetch('/api/vouchers/always-allow', { method: 'POST', body: JSON.stringify({ mac }) });
+        const data = await res.json();
+        if (data.success) { renderAlwaysAllowedList(data.alwaysAllowed); input.value = ''; toast('✅ Imeongezwa kwenye Always Allowed', 'success'); }
+        else toast(`❌ ${data.error}`, 'error');
+    } catch (e) { toast('❌ Imeshindwa', 'error'); }
+}
+
+async function removeAlwaysAllowedMac(mac) {
+    try {
+        const res  = await apiFetch('/api/vouchers/always-allow', { method: 'POST', body: JSON.stringify({ mac, remove: true }) });
+        const data = await res.json();
+        if (data.success) { renderAlwaysAllowedList(data.alwaysAllowed); toast('✅ Imeondolewa', 'success'); }
+    } catch (e) { toast('❌ Imeshindwa', 'error'); }
+}
+
+function toggleCaptivePortal() {
+    const toggle = document.getElementById('toggle-captive');
+    const willEnable = !toggle.classList.contains('on');
+
+    if (willEnable) {
+        showModal('⚠️ Washa Captive Portal?',
+            'HAKIKISHA umeongeza MAC ya kifaa chako kwenye "Always Allowed" KWANZA. Vifaa vyote visivyo na voucher halisi vitakatika mtandao mara moja. Una uhakika?',
+            async () => {
+                try {
+                    const res  = await apiFetch('/api/vouchers/captive-mode', { method: 'POST', body: JSON.stringify({ enable: true }) });
+                    const data = await res.json();
+                    if (data.success) { toast('🔐 Captive Portal imewashwa', 'warning'); loadCaptiveModeStatus(); }
+                    else toast(`❌ ${data.error}`, 'error');
+                } catch (e) { toast('❌ Imeshindwa kuwasha', 'error'); }
+            });
+    } else {
+        showModal('Zima Captive Portal?', 'Mtandao utafunguliwa kwa vifaa vyote tena.', async () => {
+            try {
+                const res  = await apiFetch('/api/vouchers/captive-mode', { method: 'POST', body: JSON.stringify({ enable: false }) });
+                const data = await res.json();
+                if (data.success) { toast('✅ Captive Portal imezimwa', 'success'); loadCaptiveModeStatus(); }
+            } catch (e) { toast('❌ Imeshindwa kuzima', 'error'); }
+        });
+    }
+}
+
 // ═══════════════════════════════════════════════════════════════
 // UTILITIES
 // ═══════════════════════════════════════════════════════════════
@@ -930,44 +1172,10 @@ function initTrafficChart() {
 }
 
 // ═══════════════════════════════════════════════════════════════
-// 📡 WIFI CONFIG
+// 📡 WIFI CONFIG — real functions are defined earlier in this file
+// (a duplicate broken pair used to live here and silently override them —
+// removed, since JS keeps the last function declaration when duplicated)
 // ═══════════════════════════════════════════════════════════════
-
-async function loadWifiSettings() {
-    try {
-        const res  = await apiFetch('/api/router/wifi');
-        const data = await res.json();
-        if (!data.success) return;
-        // 2.4GHz
-        const ssid2g = document.querySelector("#panel-wificonfig input[placeholder='']");
-        const pass2g = document.getElementById('wifi-password-2g');
-        if (ssid2g) ssid2g.value = data.wlan2g_ssid || '';
-        if (pass2g) pass2g.value = data.wlan2g_wpapsk || '';
-        // 5GHz
-        const ssid5g = document.querySelectorAll("#panel-wificonfig input[placeholder='']")[1];
-        const pass5g = document.getElementById('wifi-password-5g');
-        if (ssid5g) ssid5g.value = data.wlan5g_ssid || '';
-        if (pass5g) pass5g.value = data.wlan5g_wpapsk || '';
-    } catch (e) { console.warn('WiFi load error:', e.message); }
-}
-
-async function saveSettings(band) {
-    toast(`⏳ Inahifadhi Wi-Fi ya ${band}...`, 'info');
-    try {
-        let body = {};
-        if (band === '2.4GHz') {
-            const ssids = document.querySelectorAll("#panel-wificonfig input[placeholder='']");
-            body = { wlan2g_ssid: ssids[0]?.value, wlan2g_wpapsk: document.getElementById('wifi-password-2g')?.value };
-        } else {
-            const ssids = document.querySelectorAll("#panel-wificonfig input[placeholder='']");
-            body = { wlan5g_ssid: ssids[1]?.value, wlan5g_wpapsk: document.getElementById('wifi-password-5g')?.value };
-        }
-        const res  = await apiFetch('/api/router/wifi', { method: 'POST', body: JSON.stringify(body) });
-        const data = await res.json();
-        if (data.success) toast(`✅ Wi-Fi ya ${band} imehifadhiwa!`, 'success');
-        else toast(`❌ ${data.message || 'Imeshindwa'}`, 'error');
-    } catch (e) { toast('❌ Save failed', 'error'); }
-}
 
 // ═══════════════════════════════════════════════════════════════
 // 💬 SMS
@@ -1370,12 +1578,66 @@ async function runApiTest() {
     }
 }
 
+// ═══════════════════════════════════════════════════════════════
+// 🎯 DMZ (real, cmd 214) — Port Forwarding disabled honestly (no confirmed cmd)
+// ═══════════════════════════════════════════════════════════════
+
 function copyApiResponse() {
     const output = document.getElementById('api-tester-output')?.textContent;
     if (!output) return;
     navigator.clipboard.writeText(output)
         .then(() => toast('📋 Response imenakiliwa!', 'success'))
         .catch(() => toast('❌ Imeshindwa kunakili', 'error'));
+}
+
+async function loadDMZStatus() {
+    try {
+        const res  = await apiFetch('/api/router/dmz');
+        const data = await res.json();
+        if (!data.success) return;
+        const enabled = data.dmz_enable === '1' || data.dmz_enable === 1;
+        const ipInput = document.getElementById('dmz-ip');
+        const statusEl = document.getElementById('dmz-status');
+        const activeIpEl = document.getElementById('dmz-active-ip');
+        const enableBtn = document.getElementById('dmz-btn');
+        const disableBtn = document.getElementById('dmz-disable-btn');
+
+        if (data.dmz_host && ipInput) ipInput.value = data.dmz_host;
+        if (enabled) {
+            if (statusEl) statusEl.style.display = 'block';
+            if (activeIpEl) activeIpEl.textContent = data.dmz_host || '—';
+            if (enableBtn) enableBtn.style.display = 'none';
+            if (disableBtn) disableBtn.style.display = 'inline-block';
+        } else {
+            if (statusEl) statusEl.style.display = 'none';
+            if (enableBtn) enableBtn.style.display = 'inline-block';
+            if (disableBtn) disableBtn.style.display = 'none';
+        }
+    } catch (e) { console.warn('DMZ status load error:', e.message); }
+}
+
+async function toggleDMZ() {
+    const ip = document.getElementById('dmz-ip')?.value?.trim();
+    if (!ip || !/^\d{1,3}(\.\d{1,3}){3}$/.test(ip)) { toast('❌ Weka IP sahihi', 'error'); return; }
+    try {
+        const res  = await apiFetch('/api/router/dmz', { method: 'POST', body: JSON.stringify({ enable: true, ip }) });
+        const data = await res.json();
+        if (data.success) { toast(`✅ DMZ imewashwa kwa ${ip}`, 'success'); loadDMZStatus(); }
+        else toast(`❌ ${data.error || data.message}`, 'error');
+    } catch (e) { toast('❌ DMZ imeshindwa', 'error'); }
+}
+
+async function disableDMZ() {
+    try {
+        const res  = await apiFetch('/api/router/dmz', { method: 'POST', body: JSON.stringify({ enable: false }) });
+        const data = await res.json();
+        if (data.success) { toast('✅ DMZ imezimwa', 'success'); loadDMZStatus(); }
+        else toast(`❌ ${data.error || data.message}`, 'error');
+    } catch (e) { toast('❌ Imeshindwa kuzima DMZ', 'error'); }
+}
+
+function addPortForward() {
+    toast('⚠️ Port Forwarding bado haijathibitishwa kwenye router hii — hakuna cmd iliyopatikana. Tuma cmd sahihi kama unayo.', 'warning');
 }
 
 async function runRawCmd() {

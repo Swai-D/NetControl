@@ -440,121 +440,110 @@
             <div class="panel" id="panel-wificonfig">
                 <div class="settings-grid">
                     <div class="settings-card">
-                        <h3>📶 2.4 GHz Network (Airtel_X25A_2927)</h3>
+                        <h3>📶 2.4 GHz Network <span id="wifi24g-radio-status" style="font-size:11px;font-weight:400;color:var(--muted);margin-left:6px;">—</span></h3>
                         <div class="form-group">
                             <label class="form-label">Network Name (SSID)</label>
-                            <input class="form-input" value="Airtel_X25A_2927">
+                            <input class="form-input" id="wifi-ssid-2g" placeholder="Inapakia...">
                         </div>
                         <div class="form-group">
                             <label class="form-label">Password</label>
                             <div style="display:flex;gap:8px;">
-                                <input class="form-input" type="password" id="wifi-password-2g" value="CA03485D" style="flex:1;font-family:var(--mono);">
+                                <input class="form-input" type="password" id="wifi-password-2g" placeholder="Inapakia..." style="flex:1;font-family:var(--mono);">
                                 <button class="password-toggle-btn" onclick="toggleWifiPassword('2g')">👁️</button>
                             </div>
                         </div>
-                        <div class="form-group">
+                        <div class="form-group" style="opacity:0.5;pointer-events:none;" title="Hakuna cmd iliyothibitishwa kwa max stations">
                             <label class="form-label">Max Connected Devices</label>
                             <div style="display:flex;gap:10px;align-items:center;">
-                                <input type="number" class="form-input" id="max-stations-2g" value="32" min="1" max="64" style="max-width:100px;font-family:var(--mono);text-align:center;">
-                                <span style="font-size:12px;color:var(--muted);">devices (1-64)</span>
+                                <input type="number" class="form-input" id="max-stations-2g" value="—" min="1" max="64" style="max-width:100px;font-family:var(--mono);text-align:center;">
+                                <span style="font-size:12px;color:var(--muted);">devices (haijathibitishwa)</span>
                             </div>
-                            <div style="font-size:10px;color:var(--muted);margin-top:4px;">💡 Ongeza ukomo ili kuzuia overload ya Wi-Fi</div>
                         </div>
-                        <div class="form-group">
+                        <div class="form-group" style="opacity:0.5;pointer-events:none;" title="Haijathibitishwa bado">
                             <label class="form-label">Security Mode</label>
-                            <select class="form-select"><option>WPA2-PSK</option><option>WPA3</option><option>WPA2/WPA3 Mixed</option></select>
+                            <select class="form-select"><option>WPA2-PSK (default)</option></select>
                         </div>
-                        <div class="form-group">
+                        <div class="form-group" style="opacity:0.5;pointer-events:none;" title="Haijathibitishwa bado">
                             <label class="form-label">Channel</label>
-                            <select class="form-select"><option>Auto</option><option>1</option><option>6</option><option>11</option></select>
+                            <select class="form-select"><option>Auto</option></select>
                         </div>
-                        <div class="toggle-row">
-                            <div><div class="toggle-label">Broadcast SSID</div><div class="toggle-sub">Show network to nearby devices</div></div>
-                            <div class="toggle on" onclick="toggleEl(this)"></div>
-                        </div>
-                        <button class="btn btn-primary" style="width:100%;margin-top:14px" onclick="saveSettings('2.4GHz')">Save 2.4 GHz Settings</button>
+                        <button class="btn btn-primary" style="width:100%;margin-top:14px" onclick="saveSettings('2g')">Save 2.4 GHz Settings</button>
                     </div>
 
                     <div class="settings-card">
-                        <h3>📶 5 GHz Network (Airtel_X25A_2927_5G)</h3>
+                        <h3>📶 5 GHz Network <span id="wifi5g-radio-status" style="font-size:11px;font-weight:400;color:var(--muted);margin-left:6px;">—</span></h3>
                         <div class="form-group">
                             <label class="form-label">Network Name (SSID)</label>
-                            <input class="form-input" value="Airtel_X25A_2927_5G">
+                            <input class="form-input" id="wifi-ssid-5g" placeholder="Inapakia...">
                         </div>
                         <div class="form-group">
                             <label class="form-label">Password</label>
                             <div style="display:flex;gap:8px;">
-                                <input class="form-input" type="password" id="wifi-password-5g" value="CA03485D" style="flex:1;font-family:var(--mono);">
+                                <input class="form-input" type="password" id="wifi-password-5g" placeholder="Inapakia..." style="flex:1;font-family:var(--mono);">
                                 <button class="password-toggle-btn" onclick="toggleWifiPassword('5g')">👁️</button>
                             </div>
                         </div>
-                        <div class="form-group">
+                        <div class="form-group" style="opacity:0.5;pointer-events:none;" title="Hakuna cmd iliyothibitishwa kwa max stations">
                             <label class="form-label">Max Connected Devices</label>
                             <div style="display:flex;gap:10px;align-items:center;">
-                                <input type="number" class="form-input" id="max-stations-5g" value="32" min="1" max="64" style="max-width:100px;font-family:var(--mono);text-align:center;">
-                                <span style="font-size:12px;color:var(--muted);">devices (1-64)</span>
+                                <input type="number" class="form-input" id="max-stations-5g" value="—" min="1" max="64" style="max-width:100px;font-family:var(--mono);text-align:center;">
+                                <span style="font-size:12px;color:var(--muted);">devices (haijathibitishwa)</span>
                             </div>
-                            <div style="font-size:10px;color:var(--muted);margin-top:4px;">💡 Ongeza ukomo ili kuzuia overload ya Wi-Fi</div>
                         </div>
-                        <div class="form-group">
+                        <div class="form-group" style="opacity:0.5;pointer-events:none;" title="Haijathibitishwa bado">
                             <label class="form-label">Security Mode</label>
-                            <select class="form-select"><option>WPA2-PSK</option><option>WPA3</option><option>WPA2/WPA3 Mixed</option></select>
+                            <select class="form-select"><option>WPA2-PSK (default)</option></select>
                         </div>
-                        <div class="form-group">
+                        <div class="form-group" style="opacity:0.5;pointer-events:none;" title="Haijathibitishwa bado">
                             <label class="form-label">Channel Width</label>
-                            <select class="form-select"><option>80 MHz</option><option>40 MHz</option><option>20 MHz</option></select>
+                            <select class="form-select"><option>Auto</option></select>
                         </div>
-                        <div class="toggle-row">
-                            <div><div class="toggle-label">Band Steering</div><div class="toggle-sub">Push capable devices to 5 GHz</div></div>
-                            <div class="toggle on" onclick="toggleEl(this)"></div>
-                        </div>
-                        <button class="btn btn-primary" style="width:100%;margin-top:14px" onclick="saveSettings('5GHz')">Save 5 GHz Settings</button>
+                        <button class="btn btn-primary" style="width:100%;margin-top:14px" onclick="saveSettings('5g')">Save 5 GHz Settings</button>
                     </div>
 
-                    <div class="settings-card">
+                    <div class="settings-card" style="opacity:0.5;pointer-events:none;">
                         <h3>🔑 Guest Network</h3>
+                        <div style="font-size:11px;color:var(--yellow);margin-bottom:10px;">⚠️ Hakuna cmd ya Guest Network iliyopatikana kwenye router hii.</div>
                         <div class="toggle-row">
                             <div><div class="toggle-label">Enable Guest Network</div><div class="toggle-sub">Isolated from main network</div></div>
                             <div class="toggle" onclick="toggleEl(this)"></div>
                         </div>
                         <div class="form-group" style="margin-top:12px">
                             <label class="form-label">Guest SSID</label>
-                            <input class="form-input" value="ZLT_Guest_Free" placeholder="Guest Network Name">
+                            <input class="form-input" placeholder="Guest Network Name" disabled>
                         </div>
                         <div class="form-group">
                             <label class="form-label">Speed Limit</label>
-                            <select class="form-select"><option>5 Mbps</option><option>10 Mbps</option><option>Unlimited</option></select>
+                            <select class="form-select"><option>—</option></select>
                         </div>
                         <div class="form-group">
                             <label class="form-label">Max Devices</label>
-                            <input class="form-input" type="number" value="5">
+                            <input class="form-input" type="number" disabled>
                         </div>
-                        <button class="btn btn-success" style="width:100%;margin-top:4px" onclick="saveSettings('Guest')">Activate Guest Network</button>
+                        <button class="btn btn-success" style="width:100%;margin-top:4px" disabled>Activate Guest Network</button>
                     </div>
 
                     <div class="settings-card">
                         <h3>🔒 Security &amp; Firewall</h3>
                         <div class="toggle-row">
                             <div><div class="toggle-label">Firewall</div><div class="toggle-sub">Block unauthorized incoming connections</div></div>
-                            <div class="toggle on" onclick="toggleEl(this)"></div>
+                            <div class="toggle" id="toggle-firewall" onclick="toggleFirewall()"></div>
                         </div>
                         <div class="toggle-row">
-                            <div><div class="toggle-label">DoS Protection</div><div class="toggle-sub">Protect against flood attacks</div></div>
-                            <div class="toggle on" onclick="toggleEl(this)"></div>
+                            <div><div class="toggle-label">DDoS Protection</div><div class="toggle-sub">Protect against flood attacks</div></div>
+                            <div class="toggle" id="toggle-ddos" onclick="toggleDDoS()"></div>
                         </div>
-                        <div class="toggle-row">
-                            <div><div class="toggle-label">MAC Filter Whitelist</div><div class="toggle-sub">Only allow known devices</div></div>
+                        <div class="toggle-row" style="opacity:0.5;pointer-events:none;" title="Haijathibitishwa bado — tumia MAC Filter kwenye Connected Devices badala yake">
+                            <div><div class="toggle-label">MAC Filter Whitelist</div><div class="toggle-sub">Haijathibitishwa — tumia Block Device kwenye Devices panel</div></div>
                             <div class="toggle" onclick="toggleEl(this)"></div>
                         </div>
-                        <div class="toggle-row">
-                            <div><div class="toggle-label">VPN Passthrough</div><div class="toggle-sub">Allow VPN connections</div></div>
-                            <div class="toggle on" onclick="toggleEl(this)"></div>
+                        <div class="toggle-row" style="opacity:0.5;pointer-events:none;" title="Hakuna cmd iliyopatikana">
+                            <div><div class="toggle-label">VPN Passthrough</div><div class="toggle-sub">Haijathibitishwa</div></div>
+                            <div class="toggle" onclick="toggleEl(this)"></div>
                         </div>
-                        <div class="form-group" style="margin-top:12px">
-                            <label class="form-label">Admin Password</label>
-                            <input class="form-input" type="password" placeholder="Change admin password...">
+                        <div style="margin-top:12px;padding:10px 12px;background:rgba(239,68,68,0.08);border:1px solid var(--red);border-radius:6px;font-size:11px;color:var(--red);">
+                            ⚠️ Usibadilishe router admin password hapa — tumia mipangilio ya moja kwa moja ya router (192.168.1.1) kwa hilo. Kubadilisha vibaya kunaweza kukufungia nje ya dashboard hii.
                         </div>
-                        <button class="btn btn-danger" style="width:100%;margin-top:4px" onclick="saveSettings('Security')">Update Security</button>
                     </div>
                 </div>
             </div>
@@ -752,7 +741,7 @@
                         <div style="margin-bottom:14px;padding-bottom:14px;border-bottom:1px solid var(--border);">
                             <label class="form-label">DMZ Target IP</label>
                             <div style="display:flex;gap:8px;flex-wrap:wrap;">
-                                <input type="text" class="form-input" id="dmz-ip" value="192.168.1.105" placeholder="192.168.1.X" style="font-family:var(--mono);max-width:160px;text-align:center;">
+                                <input type="text" class="form-input" id="dmz-ip" value="" placeholder="192.168.1.X" style="font-family:var(--mono);max-width:160px;text-align:center;">
                                 <button class="btn btn-ghost" style="border-color:var(--yellow);color:var(--yellow);min-width:100px;" onclick="toggleDMZ()" id="dmz-btn">Enable DMZ</button>
                                 <button class="btn btn-ghost" style="border-color:var(--red);color:var(--red);min-width:100px;display:none;" onclick="disableDMZ()" id="dmz-disable-btn">Disable DMZ</button>
                             </div>
@@ -767,7 +756,10 @@
                         <p style="font-size:12px;color:var(--muted);margin-bottom:14px;line-height:1.4;">
                             Fungua njia (Ports) ili kuruhusu vifaa vya ndani kufikiwa ukiwa nje ya ofisi/nyumbani.
                         </p>
-                        <div>
+                        <div style="background:rgba(234,179,8,0.1);border:1px solid var(--yellow);border-radius:6px;padding:10px 12px;margin-bottom:14px;font-size:11px;color:var(--yellow);">
+                            ⚠️ Kipengele hiki bado hakijathibitishwa kwenye router hii — hakuna cmd ya port forwarding iliyopatikana kwenye documentation. Kuepuka kuonyesha vitu visivyofanya kazi kweli, kimezuiwa kwa sasa.
+                        </div>
+                        <div style="opacity:0.5;pointer-events:none;">
                             <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
                                 <label class="form-label" style="margin-bottom:0;">Quick Port Forward Rules</label>
                                 <span style="font-size:11px;color:var(--muted);"><span id="pf-count">0</span> rules active</span>
@@ -1226,16 +1218,42 @@ curl -X GET "http://192.168.1.1/api/v1/status" \
                     <div class="settings-card">
                         <h3>🌐 Router Info</h3>
                         <div style="display:flex;flex-direction:column;gap:8px;font-size:13px">
-                            <div style="display:flex;justify-content:space-between;"><span style="color:var(--muted)">Model</span><span style="font-family:var(--mono)">ZLT X25</span></div>
-                            <div style="display:flex;justify-content:space-between;"><span style="color:var(--muted)">Firmware</span><span style="font-family:var(--mono)">v2.3.1.4</span></div>
-                            <div style="display:flex;justify-content:space-between;"><span style="color:var(--muted)">MAC Address</span><span style="font-family:var(--mono)">FC:3F:FC:BD:29:27</span></div>
-                            <div style="display:flex;justify-content:space-between;"><span style="color:var(--muted)">IMEI</span><span style="font-family:var(--mono)">86142006323...</span></div>
-                            <div style="display:flex;justify-content:space-between;"><span style="color:var(--muted)">Local IP</span><span style="font-family:var(--mono)">192.168.1.1</span></div>
-                            <div style="display:flex;justify-content:space-between;"><span style="color:var(--muted)">Serial</span><span style="font-family:var(--mono)">X25A861420...</span></div>
+                            <div style="display:flex;justify-content:space-between;"><span style="color:var(--muted)">Model</span><span style="font-family:var(--mono)" id="settings-model">—</span></div>
+                            <div style="display:flex;justify-content:space-between;"><span style="color:var(--muted)">Firmware</span><span style="font-family:var(--mono)" id="settings-firmware">—</span></div>
+                            <div style="display:flex;justify-content:space-between;"><span style="color:var(--muted)">Hardware Version</span><span style="font-family:var(--mono)" id="settings-hwversion">—</span></div>
+                            <div style="display:flex;justify-content:space-between;"><span style="color:var(--muted)">MAC Address</span><span style="font-family:var(--mono)" id="settings-mac">—</span></div>
+                            <div style="display:flex;justify-content:space-between;"><span style="color:var(--muted)">IMEI</span><span style="font-family:var(--mono)" id="settings-imei">—</span></div>
+                            <div style="display:flex;justify-content:space-between;"><span style="color:var(--muted)">Serial Number</span><span style="font-family:var(--mono)" id="settings-serial">—</span></div>
+                            <div style="display:flex;justify-content:space-between;"><span style="color:var(--muted)">Local IP</span><span style="font-family:var(--mono)" id="settings-localip">192.168.1.1</span></div>
+                            <div style="display:flex;justify-content:space-between;"><span style="color:var(--muted)">IMSI</span><span style="font-family:var(--mono)" id="settings-imsi">—</span></div>
+                            <div style="display:flex;justify-content:space-between;"><span style="color:var(--muted)">ICCID (SIM)</span><span style="font-family:var(--mono);font-size:10px;" id="settings-iccid">—</span></div>
+                            <div style="display:flex;justify-content:space-between;"><span style="color:var(--muted)">Build Date</span><span style="font-family:var(--mono);font-size:11px;" id="settings-builddate">—</span></div>
                         </div>
                         <div style="margin-top:16px;display:flex;gap:8px;flex-wrap:wrap;">
                             <button class="btn btn-ghost" style="flex:1;" onclick="checkFirmware()">🔍 Check Update</button>
                             <button class="btn btn-danger" style="flex:1;" onclick="factoryReset()">⚠️ Factory Reset</button>
+                        </div>
+                    </div>
+
+                    <!-- System Toggles — real status from cmd 113 -->
+                    <div class="settings-card">
+                        <h3>🎛️ System Toggles</h3>
+                        <div class="toggle-row" style="opacity:0.7;">
+                            <div><div class="toggle-label">✈️ Flight Mode</div><div class="toggle-sub" id="status-flightmode">—</div></div>
+                        </div>
+                        <div class="toggle-row" style="opacity:0.7;">
+                            <div><div class="toggle-label">🕸️ Mesh WiFi</div><div class="toggle-sub" id="status-mesh">—</div></div>
+                        </div>
+                        <div class="toggle-row" style="opacity:0.7;">
+                            <div><div class="toggle-label">📞 VoLTE</div><div class="toggle-sub" id="status-volte">—</div></div>
+                        </div>
+                        <div class="toggle-row">
+                            <div><div class="toggle-label">📶 Mobile Data</div><div class="toggle-sub">⚠️ Majaribio — bado haijathibitishwa 100%</div></div>
+                            <div class="toggle" id="toggle-data-switch" onclick="toggleDataSwitch()"></div>
+                        </div>
+                        <div class="toggle-row">
+                            <div><div class="toggle-label">💬 SMS Feature</div><div class="toggle-sub">⚠️ Majaribio — bado haijathibitishwa 100%</div></div>
+                            <div class="toggle" id="toggle-sms-switch" onclick="toggleSmsSwitch()"></div>
                         </div>
                     </div>
 
@@ -1258,13 +1276,13 @@ curl -X GET "http://192.168.1.1/api/v1/status" \
                             <div style="background:var(--surface);border-radius:8px;padding:14px;border:1px solid var(--border);">
                                 <div style="display:flex;justify-content:space-between;align-items:center;">
                                     <span style="font-size:12px;color:var(--muted);">💾 RAM Usage</span>
-                                    <span style="font-family:var(--mono);font-size:14px;font-weight:700;color:var(--green);" id="ram-percent">45%</span>
+                                    <span style="font-family:var(--mono);font-size:14px;font-weight:700;color:var(--green);" id="ram-percent">—</span>
                                 </div>
                                 <div class="progress-bar" style="height:6px;margin-top:6px;">
-                                    <div class="progress-fill" style="width:45%;background:var(--green);" id="ram-progress"></div>
+                                    <div class="progress-fill" style="width:0%;background:var(--green);" id="ram-progress"></div>
                                 </div>
                                 <div style="font-size:10px;color:var(--muted);margin-top:4px;font-family:var(--mono);">
-                                    <span id="ram-used">128</span> / <span id="ram-total">256</span> MB
+                                    <span id="ram-used">—</span> / <span id="ram-total">—</span> MB
                                 </div>
                             </div>
                         </div>
@@ -1272,6 +1290,10 @@ curl -X GET "http://192.168.1.1/api/v1/status" \
 
                     <div class="settings-card">
                         <h3>⏰ Scheduled Tasks</h3>
+                        <div style="background:rgba(234,179,8,0.1);border:1px solid var(--yellow);border-radius:6px;padding:10px 12px;margin-bottom:14px;font-size:11px;color:var(--yellow);">
+                            ⚠️ Bado si za kweli — hakuna scheduler ya kweli kwenye backend. Toggle hizi ni mfano tu wa muundo (UI mockup), hazitekelezi chochote.
+                        </div>
+                        <div style="opacity:0.5;pointer-events:none;">
                         <div class="toggle-row">
                             <div><div class="toggle-label">Auto Reboot at 02:00</div></div>
                             <div class="toggle on" onclick="toggleEl(this)"></div>
@@ -1295,11 +1317,16 @@ curl -X GET "http://192.168.1.1/api/v1/status" \
                                 <span style="font-size:12px;color:var(--muted);">Router itareboot kiotomatiki kila siku saa hii</span>
                             </div>
                         </div>
+                        </div>
                     </div>
 
                     <!-- Multi-User Access -->
                     <div class="settings-card" style="grid-column:1 / -1;">
                         <h3>👥 Multi-User Access Control</h3>
+                        <div style="background:rgba(234,179,8,0.1);border:1px solid var(--yellow);border-radius:6px;padding:10px 12px;margin-bottom:14px;font-size:11px;color:var(--yellow);">
+                            ⚠️ Bado si za kweli — dashboard hii ina password moja tu ya router. Mfumo wa multi-user (accounts tofauti, roles) haujajengwa bado kwenye backend. Hii ni UI mockup tu.
+                        </div>
+                        <div style="opacity:0.5;pointer-events:none;">
                         <p style="font-size:12px;color:var(--muted);margin-bottom:14px;line-height:1.4;">
                             Dhibiti ni nani anayeweza kufikia dashboard hii. Wateja (Viewers) wanaweza kuona tu, wasiweze kubadilisha mipangilio.
                         </p>
@@ -1357,6 +1384,7 @@ curl -X GET "http://192.168.1.1/api/v1/status" \
                                 </div>
                             </div>
                         </div>
+                        </div>
                     </div>
 
                 </div>
@@ -1370,32 +1398,54 @@ curl -X GET "http://192.168.1.1/api/v1/status" \
                 <!-- TOP ROW: Sales & Revenue Analytics -->
                 <div class="stat-grid" style="margin-bottom:24px;">
                     <!-- Today's Revenue -->
-                    <div class="stat-card" style="--accent:var(--green)">
+                    <div class="stat-card" style="--accent:var(--green)" title="Hakuna historia ya mauzo ya kila siku bado — tunahitaji storage ya kudumu">
                         <div class="stat-icon">💰</div>
                         <div class="stat-label">Today's Revenue</div>
-                        <div class="stat-value" id="today-revenue">TSh 12,500</div>
-                        <div class="stat-change" style="color:var(--green);">⬆ +18% vs yesterday</div>
+                        <div class="stat-value" id="today-revenue">—</div>
+                        <div class="stat-change" style="color:var(--muted);">Haipatikani bado (needs history)</div>
                     </div>
                     <!-- Weekly Sales -->
-                    <div class="stat-card" style="--accent:var(--cyan)">
+                    <div class="stat-card" style="--accent:var(--cyan)" title="Hakuna historia ya wiki bado — tunahitaji storage ya kudumu">
                         <div class="stat-icon">📈</div>
                         <div class="stat-label">Weekly Sales</div>
-                        <div class="stat-value" id="weekly-sales">TSh 85,000</div>
-                        <div class="stat-change" style="color:var(--cyan);">📊 23 vouchers sold this week</div>
+                        <div class="stat-value" id="weekly-sales">—</div>
+                        <div class="stat-change" style="color:var(--muted);">Haipatikani bado (needs history)</div>
                     </div>
                     <!-- Active Vouchers -->
                     <div class="stat-card" style="--accent:var(--yellow)">
                         <div class="stat-icon">🟢</div>
                         <div class="stat-label">Active Vouchers</div>
-                        <div class="stat-value" id="active-vouchers">14</div>
-                        <div class="stat-change" style="color:var(--yellow);">● <span id="online-devices-count">12</span> devices online</div>
+                        <div class="stat-value" id="active-vouchers">—</div>
+                        <div class="stat-change" style="color:var(--yellow);">● <span id="online-devices-count">—</span> devices online</div>
                     </div>
                     <!-- Total Revenue (All Time) -->
                     <div class="stat-card" style="--accent:var(--purple)">
                         <div class="stat-icon">🏦</div>
                         <div class="stat-label">Total Revenue</div>
-                        <div class="stat-value" id="total-revenue">TSh 342,500</div>
-                        <div class="stat-change" style="color:var(--muted);">📅 Since Jun 1, 2026</div>
+                        <div class="stat-value" id="total-revenue">TSh 0</div>
+                        <div class="stat-change" style="color:var(--muted);">Vouchers zote zilizotumika</div>
+                    </div>
+                </div>
+
+                <!-- CAPTIVE PORTAL ACCESS CONTROL — real enforcement, safety-gated -->
+                <div class="settings-card" style="margin-bottom:24px;border-left:4px solid var(--red);">
+                    <h3 style="margin:0 0 10px 0;">🔐 Captive Portal Enforcement</h3>
+                    <div style="background:rgba(239,68,68,0.1);border:1px solid var(--red);border-radius:6px;padding:12px;margin-bottom:14px;font-size:12px;color:var(--red);line-height:1.5;">
+                        ⚠️ <strong>SOMA KABLA YA KUWASHA:</strong> Kuwasha hii kutafunga MAC filter ya router kwenye modi ya "whitelist" —
+                        VIFAA VYOTE visivyo na voucher halisi (pamoja na simu/laptop yako) vitakatika mtandao papo hapo, isipokuwa uviongeze
+                        kwenye "Always Allowed" hapa chini KWANZA. Thamani ya "policy" tunayotumia bado HAIJATHIBITISHWA rasmi na router hii —
+                        jaribu kwenye kifaa kimoja kisicho muhimu kwanza. Weka MAC ya kifaa chako sasa kabla ya kuwasha.
+                    </div>
+
+                    <div style="display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap;">
+                        <input type="text" id="always-allow-mac" class="form-input" style="flex:1;min-width:200px;font-family:var(--mono);" placeholder="MAC ya kifaa chako, mfano: aa:bb:cc:dd:ee:ff">
+                        <button class="btn btn-ghost" onclick="addAlwaysAllowedMac()">➕ Ongeza kwenye Always Allowed</button>
+                    </div>
+                    <div id="always-allowed-list" style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:16px;"></div>
+
+                    <div class="toggle-row">
+                        <div><div class="toggle-label">Captive Portal (Closed by Default)</div><div class="toggle-sub" id="captive-status-text">Imezimwa — mtandao ni wazi kwa sasa</div></div>
+                        <div class="toggle" id="toggle-captive" onclick="toggleCaptivePortal()"></div>
                     </div>
                 </div>
 
@@ -1439,10 +1489,10 @@ curl -X GET "http://192.168.1.1/api/v1/status" \
                     
                     <!-- Quick Stats -->
                     <div style="margin-top:14px;padding:10px 14px;background:var(--surface);border-radius:6px;border:1px solid var(--border);display:flex;gap:24px;flex-wrap:wrap;font-size:12px;">
-                        <span style="color:var(--muted);">📊 Vouchers in system: <strong id="total-vouchers-count" style="color:var(--text);">247</strong></span>
-                        <span style="color:var(--muted);">✅ Used today: <strong id="used-today-count" style="color:var(--green);">23</strong></span>
-                        <span style="color:var(--muted);">⏳ Expiring soon: <strong id="expiring-soon-count" style="color:var(--yellow);">5</strong></span>
-                        <span style="color:var(--muted);">💰 Average revenue/day: <strong style="color:var(--cyan);">TSh 8,500</strong></span>
+                        <span style="color:var(--muted);">📊 Vouchers in system: <strong id="total-vouchers-count" style="color:var(--text);">—</strong></span>
+                        <span style="color:var(--muted);">✅ Used today: <strong id="used-today-count" style="color:var(--green);">—</strong></span>
+                        <span style="color:var(--muted);">⏳ Expiring soon: <strong id="expiring-soon-count" style="color:var(--yellow);">—</strong></span>
+                        <span style="color:var(--muted);">💰 Total Revenue (active+used): <strong id="total-revenue-count" style="color:var(--cyan);">TSh 0</strong></span>
                     </div>
                     
                     <!-- Custom Plan (hidden by default) -->

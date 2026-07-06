@@ -6,6 +6,7 @@ require('dotenv').config();
 const express      = require('express');
 const cors         = require('cors');
 const cookieParser = require('cookie-parser');
+const db           = require('./src/db');
 
 const { requireAuth, handleLogin, handleLogout, handleStatus } = require('./src/middleware/dashboardAuth');
 const routerRoutes  = require('./src/routes/router.routes');
@@ -55,8 +56,9 @@ app.post('/api/sessions/terminate', requireAuth, (req, res, next) => {
 app.use((req, res) => res.status(404).json({ success: false, error: `Route ${req.path} haikupatikana` }));
 app.use((err, req, res, _next) => { console.error(err.stack); res.status(500).json({ success: false, error: err.message }); });
 
-app.listen(PORT, () => {
+app.listen(PORT, async () => {
   console.log(`\n🚀 NetControl Backend imewashwa!`);
   console.log(`   URL:    http://localhost:${PORT}`);
   console.log(`   Router: http://${process.env.ROUTER_ADMIN_HOST || '192.168.1.1'}`);
+  await db.init();
 });

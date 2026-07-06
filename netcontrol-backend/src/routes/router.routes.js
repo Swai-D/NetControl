@@ -76,18 +76,16 @@ router.get('/data-quota', async (req, res) => {
 // router's real WAN IP. Not a router cmd at all, purely informational.
 router.get('/geolocation', async (req, res) => {
   try {
-    const signal = await routerCmd(133, req);
-    const wanIp = signal.wan_ip;
-    if (!wanIp) return res.json({ success: false, error: 'WAN IP haipatikani' });
+    // Router's own "wan_ip" is often a private/CGNAT address on cellular ISPs
+    // (e.g. 10.x.x.x) — meaningless to a geolocation lookup. Ask an external
+    // "what's my IP" service instead, since the backend shares the same
+    // internet-facing connection as the router.
+    const ipRes = await fetch('https://api.ipify.org?format=json');
+    const { ip: publicIp } = await ipRes.json();
+    if (!publicIp) return res.json({ success: false, error: 'Imeshindwa kupata public IP' });
 
-    const http = require('http');
-    const geoData = await new Promise((resolve, reject) => {
-      http.get(`http://ip-api.com/json/${wanIp}?fields=status,message,country,regionName,city,isp,org,as,query`, (r) => {
-        let body = '';
-        r.on('data', c => body += c);
-        r.on('end', () => { try { resolve(JSON.parse(body)); } catch (e) { reject(e); } });
-      }).on('error', reject);
-    });
+    const geoRes = await fetch(`http://ip-api.com/json/${publicIp}?fields=status,message,country,regionName,city,isp,org,as,query`);
+    const geoData = await geoRes.json();
 
     if (geoData.status !== 'success') return res.json({ success: false, error: geoData.message || 'Geolocation lookup failed' });
     res.json({
@@ -162,6 +160,32 @@ router.get('/sms', async (req, res) => {
 router.get('/bands', async (req, res) => {
   try { res.json({ success: true, ...await routerCmd(157, req) }); }
   catch (err) { res.status(502).json({ success: false, error: err.message }); }
+});
+
+// cmd 10 — Firewall (FIREWALL)
+router.get('/firewall', async (req, res) => {
+  try { res.json({ success: true, ...await routerCmd(10, req) }); }
+  catch (err) { res.status(502).json({ success: false, error: err.message }); }
+});
+router.post('/firewall', async (req, res) => {
+  try {
+    const { enable } = req.body;
+    const data = await routerCmd(10, req, { method: 'POST', firewall_enable: enable ? '1' : '0' });
+    res.json({ success: true, ...data });
+  } catch (err) { res.status(502).json({ success: false, error: err.message }); }
+});
+
+// cmd 275 — DDoS Protection (DDOS_PROTECTION)
+router.get('/ddos-protection', async (req, res) => {
+  try { res.json({ success: true, ...await routerCmd(275, req) }); }
+  catch (err) { res.status(502).json({ success: false, error: err.message }); }
+});
+router.post('/ddos-protection', async (req, res) => {
+  try {
+    const { enable } = req.body;
+    const data = await routerCmd(275, req, { method: 'POST', ddos_enable: enable ? '1' : '0' });
+    res.json({ success: true, ...data });
+  } catch (err) { res.status(502).json({ success: false, error: err.message }); }
 });
 
 // cmd 2 (2.4G) / cmd 211 (5G) — Save Wi-Fi (WIRELESS_CONFIG / WIRELESS5G_CONFIG)
@@ -283,9 +307,69 @@ router.get('/system/cpu', async (req, res) => {
 });
 
 // cmd 1016 — Temperature (GET_TEMPERATURE_GRAPH_DATA)
+// cmd 207 — Real-time system resources: CPU%, temperature, memory, flash.
+// Confirmed live: cpu_usage and device_temperature are direct current values
+// (not time-series like cmd 1015/1016 were) — much simpler and more reliable.
+router.get('/system/resources', async (req, res) => {
+  try { res.json({ success: true, ...await routerCmd(207, req) }); }
+  catch (err) { res.status(502).json({ success: false, error: err.message }); }
+});
+
 router.get('/system/temperature', async (req, res) => {
   try { res.json({ success: true, ...await routerCmd(1016, req) }); }
   catch (err) { res.status(502).json({ success: false, error: err.message }); }
+});
+
+// cmd 80 — device info (also used pre-login, but real here too since
+// req.session exists post-login). Real model/board/MAC/IMEI/IMSI fields.
+router.get('/device-info', async (req, res) => {
+  try {
+    const [info, signal, resources] = await Promise.all([
+      routerCmd(80, req, { method: 'GET' }),
+      routerCmd(133, req),
+      routerCmd(207, req),
+    ]);
+    // cmd 80's firmware field is empty on this router — cmd 133/207 have the real ones
+    res.json({
+      success: true,
+      ...info,
+      real_fwversion: signal.real_fwversion,
+      hwversion: signal.hwversion,
+      device_sn: signal.device_sn,
+      module_sn: signal.module_sn,
+      ICCID: signal.ICCID,
+      wan_mac: signal.wan_mac,
+      build_date: resources.build_date,
+      config_version: resources.config_version,
+    });
+  } catch (err) { res.status(502).json({ success: false, error: err.message }); }
+});
+
+// cmd 198 — check for firmware update (REMOTE_UPGRADE). Read-only check only —
+// actual upgrade (cmd 239) is NOT wired here, too risky to trigger without
+// being fully certain of the payload (a failed firmware flash can brick the router).
+router.get('/firmware-check', async (req, res) => {
+  try { res.json({ success: true, ...await routerCmd(198, req) }); }
+  catch (err) { res.status(502).json({ success: false, error: err.message }); }
+});
+
+// cmd 113 — Mobile Data toggle (data_switch field, GUESS — untested POST path,
+// but low risk: this only affects WAN/cellular data, not LAN/dashboard access)
+router.post('/data-switch', async (req, res) => {
+  try {
+    const { enable } = req.body;
+    const data = await routerCmd(113, req, { method: 'POST', data_switch: enable ? '1' : '0' });
+    res.json({ success: true, ...data });
+  } catch (err) { res.status(502).json({ success: false, error: err.message }); }
+});
+
+// cmd 113 — SMS feature toggle (sms_sw field, GUESS — untested POST path)
+router.post('/sms-switch', async (req, res) => {
+  try {
+    const { enable } = req.body;
+    const data = await routerCmd(113, req, { method: 'POST', sms_sw: enable ? '1' : '0' });
+    res.json({ success: true, ...data });
+  } catch (err) { res.status(502).json({ success: false, error: err.message }); }
 });
 
 // cmd 218 — Network mode get/set (NETWORKSET_MODE). Values 1–5: Auto/4G/3G/2G/5G-only
@@ -301,7 +385,19 @@ router.post('/network-mode', async (req, res) => {
   } catch (err) { res.status(502).json({ success: false, error: err.message }); }
 });
 
-// cmd 341 — PCI/Cell lock (PCI_LOCK_ENABLE), cmd 342 — scan available cells (PCI_SCAN)
+// cmd 214 — DMZ (GET_DMZ). GET reads status, POST applies (method pattern
+// consistent with band-lock/login — same cmd, method field changes behavior).
+router.get('/dmz', async (req, res) => {
+  try { res.json({ success: true, ...await routerCmd(214, req) }); }
+  catch (err) { res.status(502).json({ success: false, error: err.message }); }
+});
+router.post('/dmz', async (req, res) => {
+  try {
+    const { enable, ip } = req.body;
+    const data = await routerCmd(214, req, { method: 'POST', dmz_enable: enable ? '1' : '0', ...(ip && { dmz_host: ip }) });
+    res.json({ success: true, ...data });
+  } catch (err) { res.status(502).json({ success: false, error: err.message }); }
+});
 router.get('/cell-scan', async (req, res) => {
   try { res.json({ success: true, ...await routerCmd(342, req) }); }
   catch (err) { res.status(502).json({ success: false, error: err.message }); }

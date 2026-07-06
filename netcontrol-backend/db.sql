@@ -16,6 +16,7 @@ CREATE TABLE IF NOT EXISTS vouchers (
 -- 2. Table for keeping track of active sessions (whitelisted devices)
 CREATE TABLE IF NOT EXISTS active_sessions (
     id SERIAL PRIMARY KEY,
+    voucher_code VARCHAR(50) NULL REFERENCES vouchers(code) ON DELETE SET NULL,
     mac_address VARCHAR(50) UNIQUE NOT NULL,
     device_name VARCHAR(100) NOT NULL,
     plan_name VARCHAR(100) NOT NULL,
@@ -23,6 +24,22 @@ CREATE TABLE IF NOT EXISTS active_sessions (
     end_time TIMESTAMP NOT NULL,
     data_used VARCHAR(20) DEFAULT '0.0 GB',
     status VARCHAR(20) DEFAULT 'active' -- 'active', 'terminated'
+);
+-- Safety for databases created before voucher_code existed on this table:
+ALTER TABLE active_sessions ADD COLUMN IF NOT EXISTS voucher_code VARCHAR(50);
+
+-- 3. Captive portal on/off — single-row settings table
+CREATE TABLE IF NOT EXISTS hotspot_settings (
+    id INT PRIMARY KEY DEFAULT 1,
+    captive_portal_enabled BOOLEAN DEFAULT FALSE,
+    CONSTRAINT single_row CHECK (id = 1)
+);
+INSERT INTO hotspot_settings (id, captive_portal_enabled) VALUES (1, FALSE) ON CONFLICT (id) DO NOTHING;
+
+-- 4. Devices always allowed through captive portal (admin/family devices)
+CREATE TABLE IF NOT EXISTS always_allowed_macs (
+    mac_address VARCHAR(50) PRIMARY KEY,
+    added_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 
 -- Insert some mock vouchers for initial dashboard usage if empty
