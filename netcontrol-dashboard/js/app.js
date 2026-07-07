@@ -173,6 +173,7 @@ function startTelemetryPolling() {
     loadDataQuota();
     loadGeolocation();
     loadDeviceInfo();
+    loadTrafficHistory();
     initTrafficChart();
     if (statsInterval) clearInterval(statsInterval);
     fetchAllData();
@@ -1581,6 +1582,40 @@ async function runApiTest() {
 // ═══════════════════════════════════════════════════════════════
 // 🎯 DMZ (real, cmd 214) — Port Forwarding disabled honestly (no confirmed cmd)
 // ═══════════════════════════════════════════════════════════════
+
+// Historical Traffic Summary — REAL, builds up over time via periodic
+// backend snapshots. Honest about incomplete data: "This Week"/"Peak Day"
+// won't be meaningful until the backend has actually been running that long.
+async function loadTrafficHistory() {
+    try {
+        const res  = await apiFetch('/api/router/traffic-history');
+        const data = await res.json();
+        if (!data.success) return;
+
+        setHTML('hist-today', `${data.todayGB.toFixed(2)} <span style="font-size:14px;color:var(--muted);">GB</span>`);
+        setHTML('hist-week',  `${data.weekGB.toFixed(2)} <span style="font-size:14px;color:var(--muted);">GB</span>`);
+        setHTML('hist-month', `${data.monthGB.toFixed(2)} <span style="font-size:14px;color:var(--muted);">GB</span>`);
+        setHTML('hist-peak',  `${data.peakDayGB.toFixed(2)} <span style="font-size:14px;color:var(--muted);">GB</span>`);
+        setText('hist-last30', `${data.last30GB.toFixed(2)} GB`);
+        setText('hist-today-sub', `Avg ${data.avgPerDayGB.toFixed(2)} GB/day wiki hii`);
+        setText('hist-week-sub', `Siku ${data.daysTracked} za historia halisi`);
+        setText('hist-peak-sub', data.peakDayDate || '—');
+
+        const monthlyQuotaEl = document.getElementById('remaining-data');
+        setText('hist-month-sub', monthlyQuotaEl ? `Angalia Quota Remaining hapo juu` : '—');
+
+        const notice = document.getElementById('traffic-history-notice');
+        if (notice) {
+            if (data.daysTracked < 7) {
+                notice.style.display = 'block';
+                notice.textContent = `⏳ Tunakusanya data halisi — siku ${data.daysTracked}/7 zimepita. "This Week" na "Peak Day" zitakuwa sahihi zaidi baada ya wiki moja ya matumizi ya dashboard hii.`;
+            } else {
+                notice.style.display = 'none';
+            }
+        }
+    } catch (e) { console.warn('Traffic history load error:', e.message); }
+}
+setInterval(loadTrafficHistory, 60000);
 
 function copyApiResponse() {
     const output = document.getElementById('api-tester-output')?.textContent;

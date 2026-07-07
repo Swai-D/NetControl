@@ -2,7 +2,16 @@ const express       = require('express');
 const { routerCmd } = require('../services/routerAuth');
 const { pingHost }  = require('../services/pingService');
 const deviceStore   = require('../services/deviceStore');
+const trafficHistory = require('../services/trafficHistory');
 const router        = express.Router();
+
+// Real historical Today/Week/Month/Peak — replaces hardcoded fake summary.
+// Starts empty and builds up real data over time (starts the moment this
+// feature is deployed — cannot retroactively recover past traffic history).
+router.get('/traffic-history', async (req, res) => {
+  try { res.json({ success: true, ...(await trafficHistory.getSummary()) }); }
+  catch (err) { res.status(502).json({ success: false, error: err.message }); }
+});
 
 // ── Raw CMD Runner — send ANY cmd number directly to the router. ──
 // This is the fast path for discovering real fields instead of guessing

@@ -101,6 +101,7 @@ async function handleLogin(req, res) {
     sessions.set(token, { expiry: Date.now() + SESSION_DURATION_MS, routerSessionId: sessionId });
     routerSessionStore.set(token, { sessionId, password });
     apiKeyStore.setSharedRouterSession(sessionId, password);
+    require('../services/trafficHistory').recordSnapshot(); // early first data point, not stuck waiting up to 10 min
 
     res.cookie('dashboard_session', token, {
       httpOnly: true,

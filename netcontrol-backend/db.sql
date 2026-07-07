@@ -42,6 +42,18 @@ CREATE TABLE IF NOT EXISTS always_allowed_macs (
     added_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 
+-- 5. Traffic history snapshots — periodic recordings to compute real
+-- Today/Week/Month/Peak historical summaries (replaces hardcoded fake stats)
+CREATE TABLE IF NOT EXISTS traffic_snapshots (
+    id SERIAL PRIMARY KEY,
+    recorded_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    rx_bytes BIGINT NOT NULL,
+    tx_bytes BIGINT NOT NULL,
+    delta_rx_bytes BIGINT NOT NULL DEFAULT 0,
+    delta_tx_bytes BIGINT NOT NULL DEFAULT 0
+);
+CREATE INDEX IF NOT EXISTS idx_traffic_snapshots_recorded_at ON traffic_snapshots (recorded_at);
+
 -- Insert some mock vouchers for initial dashboard usage if empty
 INSERT INTO vouchers (code, plan_name, price, duration_hours, status)
 VALUES 
